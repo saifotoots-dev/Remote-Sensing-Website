@@ -1,0 +1,200 @@
+{
+  "built_at_utc": "2026-11-10T16:49:11.240734+00:00",
+  "source_commit": "feb55383b4d51f1aaf390768581930899076ba8a",
+  "builder": "Python; existing Folium HTML map exports",
+  "scope": "Saved satellite display layers with lossless, separately loaded PNG overlays; no new Earth Engine computation",
+  "events": 4,
+  "satellite_display_layers": 28,
+  "assets": [
+    {
+      "path": "earthquake.html",
+      "bytes": 6647,
+      "sha256": "6ac26b3f6a1ba4f0fae41417d967ba7384c7bdb9144c19c1b47fba16b8e3998f"
+    },
+    {
+      "path": "flood.html",
+      "bytes": 6963,
+      "sha256": "74a47cd658d645f0c0363a7535f45bb8f2154379fced6afb732e83c6c3055ef9"
+    },
+    {
+      "path": "index.html",
+      "bytes": 4952,
+      "sha256": "e6cab7304f8d1bbb35a29de4199046e525d9262a1f48c6fda94e837008f86588"
+    },
+    {
+      "path": "maps/controls.css",
+      "bytes": 1784,
+      "sha256": "b1ea36772a548002703168c7b0adb57f7985bd624ca63b53849f904f40a293a4"
+    },
+    {
+      "path": "maps/flood-lower-fraser-2021-satellite-v2_map.html",
+      "bytes": 24231,
+      "sha256": "06a86bcf74522ec27f84d4ca44067baeb95d82cb39208366b34af02e0a2b6a79"
+    },
+    {
+      "path": "maps/imagery/flood-lower-fraser-2021-satellite-v2-01.png",
+      "bytes": 1017655,
+      "sha256": "ad057f2169cafdffa563ab33dfd1d5c97d4c4644f679a7c0b4b1b796c00f70f6"
+    },
+    {
+      "path": "maps/imagery/flood-lower-fraser-2021-satellite-v2-02.png",
+      "bytes": 970016,
+      "sha256": "30e5d6b32bcc7fd41e5d938bbeef059e593d77c0b69838b34a836e6d6b167f37"
+    },
+    {
+      "path": "maps/imagery/flood-lower-fraser-2021-satellite-v2-03.png",
+      "bytes": 1549935,
+      "sha256": "63fdbde03a696c26056036f8ea89ec6ad5ea784053230f1e6d916fe288dcc120"
+    },
+    {
+      "path": "maps/imagery/flood-lower-fraser-2021-satellite-v2-04.png",
+      "bytes": 78879,
+      "sha256": "15bef24bc422a03541645f86ce68770536c03571d01e09555f15c5cb321b38cf"
+    },
+    {
+      "path": "maps/imagery/flood-lower-fraser-2021-satellite-v2-05.png",
+      "bytes": 13642,
+      "sha256": "d32bf84d32213c522e0208c4a3c63f5e122cb73e6a39964474b0d51defea2ed8"
+    },
+    {
+      "path": "maps/imagery/flood-lower-fraser-2021-satellite-v2-06.png",
+      "bytes": 3618,
+      "sha256": "d8b6cba7e7b2998808e6123e7db00644b45a39f40ba92f9a0ba6778c7053fedb"
+    },
+    {
+      "path": "maps/imagery/flood-lower-fraser-2021-satellite-v2-07.png",
+      "bytes": 68629,
+      "sha256": "75b0e89535bec0575699b20f8fbea6ca4557fdb5692eaa9ef1dd976453956cbb"
+    },
+    {
+      "path": "maps/imagery/satellite-earthquake-hubbard-2025-01.png",
+      "bytes": 995563,
+      "sha256": "4ad1833efe7e573df2a49d4b5773a7cd82b79bd95afc09580a89c4c054778424"
+    },
+    {
+      "path": "maps/imagery/satellite-earthquake-hubbard-2025-02.png",
+      "bytes": 591129,
+      "sha256": "045cd3dfb4b33ea8a42bb6e9c4adcbc15ef3db7b78c70e06bef2a1380e277cdd"
+    },
+    {
+      "path": "maps/imagery/satellite-earthquake-hubbard-2025-03.png",
+      "bytes": 560204,
+      "sha256": "2f486097950dc70aefcacc79de8de8eaad4fef0154dfdf653b806019b7727f5d"
+    },
+    {
+      "path": "maps/imagery/satellite-earthquake-hubbard-2025-04.png",
+      "bytes": 612732,
+      "sha256": "1520b221c3b80ae8ffe3a9d8579da3b0ebf2c28bde48934f92ac26321fac2d93"
+    },
+    {
+      "path": "maps/imagery/satellite-earthquake-hubbard-2025-05.png",
+      "bytes": 574566,
+      "sha256": "4fef4d1904dd9067c7f78926c919bb7a2d55d5b7d2f5d7b18cbea0fc10e78c29"
+    },
+    {
+      "path": "maps/imagery/satellite-earthquake-hubbard-2025-06.png",
+      "bytes": 1017995,
+      "sha256": "a351582cbfe67f6fdcfa35e5d1bcbb394119ad1c00bfbaa9451ea22898373f80"
+    },
+    {
+      "path": "maps/imagery/satellite-earthquake-hubbard-2025-07.png",
+      "bytes": 1042025,
+      "sha256": "7513c453bf25d8dad6a66163c9fe411ed032c6ab99f6bd66cdc38666af0e0087"
+    },
+    {
+      "path": "maps/imagery/satellite-earthquake-hubbard-2025-08.png",
+      "bytes": 29274,
+      "sha256": "a1af22a1c663747d552792b72c322d755966a706204202934a6107d184026780"
+    },
+    {
+      "path": "maps/imagery/tornado-law-lake-2025-satellite-v2-01.png",
+      "bytes": 95302,
+      "sha256": "751de452fa32f7b957ffbaa7b4907add31fd56bb9cce8ded21630d7a73997116"
+    },
+    {
+      "path": "maps/imagery/tornado-law-lake-2025-satellite-v2-02.png",
+      "bytes": 87239,
+      "sha256": "0eb4143ca2edd337002893fe9909e6f10a732e8b4725654966e95c7b3a09f8a5"
+    },
+    {
+      "path": "maps/imagery/tornado-law-lake-2025-satellite-v2-03.png",
+      "bytes": 92062,
+      "sha256": "015a595199179996ce0f193e5f85c1d5e9d9fb6ca44584080aed9f0a22a396d6"
+    },
+    {
+      "path": "maps/imagery/tornado-law-lake-2025-satellite-v2-04.png",
+      "bytes": 85188,
+      "sha256": "f5c0dca3da250181a87e1f1e05b0836ed81c1ac3e25377184e898b7ea77c75a1"
+    },
+    {
+      "path": "maps/imagery/tornado-law-lake-2025-satellite-v2-05.png",
+      "bytes": 811,
+      "sha256": "ffb0109210089811e47a11bf591d2fce04f2d02b10235456ba1a0a21306e8494"
+    },
+    {
+      "path": "maps/imagery/tornado-law-lake-2025-satellite-v2-06.png",
+      "bytes": 6954,
+      "sha256": "392037a85ce7dde47da3fd275c8042c9e3f7405ee1ab53b9cf561c7a764367bd"
+    },
+    {
+      "path": "maps/imagery/tornado-law-lake-2025-satellite-v2-07.png",
+      "bytes": 2599,
+      "sha256": "31b19dbf19c300c03d07365e3fe6d0e2eb3123083329caec81ca6579d18ff9c9"
+    },
+    {
+      "path": "maps/imagery/wildfire-mcdougall-2023-01.png",
+      "bytes": 1578657,
+      "sha256": "90b4e5188c39b76d708b704b959e203e59b104fd0c87d3673496efbd119e2130"
+    },
+    {
+      "path": "maps/imagery/wildfire-mcdougall-2023-02.png",
+      "bytes": 1593716,
+      "sha256": "79efe360f7f5af6e184f7fef267b8275d16dfa93077502de39f69d1696c8dc81"
+    },
+    {
+      "path": "maps/imagery/wildfire-mcdougall-2023-03.png",
+      "bytes": 1455753,
+      "sha256": "9005774461b658d12279a99d46c946fac10c366b5a1e8cce812b5c694eec03f2"
+    },
+    {
+      "path": "maps/imagery/wildfire-mcdougall-2023-04.png",
+      "bytes": 1495647,
+      "sha256": "fa2fc7f7f5db659243b82914227166cdcad33ba6d07e7f7d092dc397ddf9bc89"
+    },
+    {
+      "path": "maps/imagery/wildfire-mcdougall-2023-05.png",
+      "bytes": 1428166,
+      "sha256": "6afac8d8bb79b7640873e023798b5e662d53f61ed535d8a494120cbc14e8d7e1"
+    },
+    {
+      "path": "maps/imagery/wildfire-mcdougall-2023-06.png",
+      "bytes": 25720,
+      "sha256": "985468cb539846066e8d0088a49f50ae2c758fe3142e1ebaf69bb298a1cf8d9c"
+    },
+    {
+      "path": "maps/satellite-earthquake-hubbard-2025_map.html",
+      "bytes": 25653,
+      "sha256": "f190d487ed174b6f9f48b411a7f68b40ccc7d6a3523a0ef6bac900974287e48d"
+    },
+    {
+      "path": "maps/tornado-law-lake-2025-satellite-v2_map.html",
+      "bytes": 24411,
+      "sha256": "6a2a2a9b2d4909e9e0e64373ccf939e3b155bcf005a5f27220d653f2c0262fa2"
+    },
+    {
+      "path": "maps/wildfire-mcdougall-2023_map.html",
+      "bytes": 59526,
+      "sha256": "c61afae55ec1e438eef1ccaa4df350cc2b75ef26b5eaf334fe24ef69d8e8a918"
+    },
+    {
+      "path": "site.css",
+      "bytes": 4397,
+      "sha256": "b1454e597db6e62f00fb24a40486edaa9f2379ca5ea97854e4291cdec030a9b7"
+    },
+    {
+      "path": "tornado.html",
+      "bytes": 7000,
+      "sha256": "35e624a3ead8c9df31d10bbc22b1162e903208af77b2ff313aaa4ddbfc1f1f3f"
+    }
+  ]
+}

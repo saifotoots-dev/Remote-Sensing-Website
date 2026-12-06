@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>McDougall Creek 2023 | Canadian Disasters Monitor</title>
+<meta name="description" content="Explore historical Canadian disaster case studies using satellite observations and Python-generated interactive maps.">
+<meta name="generator" content="Python and Folium"><meta name="theme-color" content="#101214">
+<link rel="stylesheet" href="site.css"></head><body><div class="back-bar"><a href="../index.html">&#8592; Back to Canada explorer</a><span>Original historical case study</span></div>
+<a class="skip" href="#main">Skip to map and analysis</a>
+<header><div class="header-row"><div><p class="brand">Canadian Disasters <span>Monitor</span></p>
+<p class="strap">Satellite observations · Historical case studies · Seif Kanaan</p></div>
+<span class="badge">Built with Python &amp; Folium</span></div></header>
+<div class="layout"><aside><p class="eyebrow">Explore the case studies</p><nav aria-label="Disaster case study"><a href="index.html" aria-current="page"><strong>Wildfire</strong><small>McDougall Creek · 2023</small></a><a href="flood.html"><strong>Flood</strong><small>Lower Fraser · 2021</small></a><a href="earthquake.html"><strong>Earthquake context</strong><small>Mount King George · 2025</small></a><a href="tornado.html"><strong>Tornado context</strong><small>Law Lake · 2025</small></a></nav>
+<p class="aside-note">4 case studies · 28 display layers<br>Saved satellite exports<br>
+<a href="https://github.com/AdityaR28/OSS4008A---Introduction-to-Remote-Sensing-and-Applications/tree/main/students/seif_kanaan" target="_blank" rel="noopener noreferrer">Project source and data notes ↗</a></p></aside>
+<main id="main"><div class="topline"><span class="dot">Historical observations</span><span>6 satellite layers</span></div>
+<h1>McDougall Creek 2023</h1><p class="summary">Sentinel-2 imagery compares conditions before and after the McDougall Creek wildfire. NBR and dNBR layers show exploratory spectral change within the observed area.</p>
+<p class="notice"><strong>Exploratory observations.</strong> Candidate change does not establish confirmed damage or a validated hazard boundary. Transparent pixels remain unknown.</p>
+<section class="map-card" aria-label="Interactive satellite map"><div class="map-top"><strong>Compare satellite layers</strong>
+<a href="maps/wildfire-mcdougall-2023_map.html" target="_blank" rel="noopener noreferrer">Open full map ↗</a></div>
+<iframe src="maps/wildfire-mcdougall-2023_map.html" title="McDougall Creek 2023 interactive map" height="600" loading="eager" allowfullscreen></iframe>
+<div class="map-bottom">Choose a layer in the upper-right menu. Pan and zoom to explore. Select the blue information marker for source credits and limitations.</div></section>
+<details><summary>Interpretation and reproducibility</summary><ul><li>Analytical portfolio prototype; not an emergency warning system or evidence of property damage.</li><li>dNBR ≥ 0.27 flags candidate spectral change; the threshold is exploratory and not locally calibrated severity.</li><li>Spectral change can reflect fire, phenology, moisture, harvest, smoke, shadows or other disturbance; composites span multiple dates.</li><li>SCL vegetation/bare-land mask excludes water, dark/uncertain pixels, cloud, shadow and snow; no-data is not unburned.</li><li>RGB and NBR before/after have individual coverage; dNBR and area use their valid intersection. Some haze or cloud may remain.</li><li>Historical perimeter is a contextual hand-sketched source with unverified boundary precision; comparison is not pixel accuracy.</li><li>The candidate estimate covers the analysis AOI and selected windows, not an official final fire size. SAR, WUI exposure and thermal layers are not implemented in this MVP.</li><li>September observations may span ongoing fire activity and its aftermath; this is not a final-fire snapshot.</li><li>Date windows were changed after a documented coverage failure. Scene inventory includes all cloud percentages; pixel-level CS+ &gt;=0.6 and SCL4/5 remain unchanged.</li><li>Both 40% coverage guards are project triage criteria, not proof of accuracy. Candidate change is not official final fire area.</li></ul>
+<p>This website displays previously exported satellite observations. The Colab workflow verifies the saved layers and rebuilds the maps.</p>
+<p><a href="https://colab.research.google.com/github/AdityaR28/OSS4008A---Introduction-to-Remote-Sensing-and-Applications/blob/main/students/seif_kanaan/code/Canadian_Disasters_Monitor_Reproducible.ipynb" target="_blank" rel="noopener noreferrer">Open the reproducible Colab notebook ↗</a></p></details>
+</main></div><footer>OSS4008A · Introduction to Remote Sensing and Applications · Copernicus Sentinel observations. Full credits are retained inside each map.</footer>
+</body></html>
