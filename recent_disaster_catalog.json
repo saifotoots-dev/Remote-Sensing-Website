@@ -1,0 +1,296 @@
+[
+  {
+    "id": "flin-flon-2025",
+    "category": "wildfire",
+    "title": "2025 Flin Flon wildfire",
+    "place": "Flin Flon, Manitoba",
+    "date": "2025-05-28",
+    "lat": 54.77,
+    "lon": -101.88,
+    "pattern": "\\bflin flon\\b",
+    "details": "Manitoba lists May 28, 2025, as the start of the Flin Flon evacuation. The fire continued to threaten the city and nearby communities, and residents began returning on June 25.",
+    "history": "Manitoba recorded 371,903 hectares (about 3,719 square kilometres) for the combined Sherridon–Flin Flon fire, WE017, which included the fire previously tracked as WE024. On May 28, before the fires were reported together, Manitoba estimated the separate WE024 fire at about 20,000 hectares, two kilometres from Flin Flon. The evacuation of Flin Flon began on May 28, 2025, and residents began returning on June 25, about four weeks later.",
+    "sources": [
+      {"label": "Manitoba Wildfire Service combined fire record", "href": "https://www.gov.mb.ca/conservation_fire/Fire-Status/2025/WE-017-firestatus.html"},
+      {"label": "Manitoba June bulletin on the combined fire", "href": "https://news.gov.mb.ca/news/?item=69559"},
+      {"label": "Manitoba May 28 fire bulletin", "href": "https://news.gov.mb.ca/news/index.html?item=69398&posted=2025-05-28"},
+      {"label": "Manitoba evacuation timeline", "href": "https://www.gov.mb.ca/wildfire/evacuations.html"},
+      {"label": "Manitoba Wildfire Service fire record", "href": "https://www.gov.mb.ca/conservation_fire/Fire-Status/2025/WE-024-firestatus.html"}
+    ]
+  },
+  {
+    "id": "lac-du-bonnet-2025",
+    "category": "wildfire",
+    "title": "2025 Lac du Bonnet wildfire",
+    "place": "Lac du Bonnet, Manitoba",
+    "date": "2025-05-13",
+    "lat": 50.30,
+    "lon": -95.99,
+    "pattern": "\\blac du bonnet\\b",
+    "details": "A wildfire in the Lac du Bonnet area on May 13, 2025, killed two people and destroyed 28 homes and cabins. The comparison covers the community and surrounding land.",
+    "sources": [
+      {"label": "Environment and Climate Change Canada 2025 review", "href": "https://www.canada.ca/en/environment-climate-change/services/top-ten-weather-stories/2025.html"}
+    ]
+  },
+  {
+    "id": "shuswap-2023",
+    "category": "wildfire",
+    "title": "2023 Lower East Adams Lake wildfire",
+    "place": "Scotch Creek, British Columbia",
+    "date": "2023-08-18",
+    "lat": 50.914,
+    "lon": -119.487,
+    "pattern": "\\b(?:lower east adams lake|scotch creek|shuswap)\\b",
+    "details": "An August 18, 2023, evacuation order covered Scotch Creek, Lee Creek, Celista, Magna Bay and Little River as the Lower East Adams Lake wildfire threatened communities near Shuswap Lake.",
+    "sources": [
+      {"label": "British Columbia evacuation alert and order", "href": "https://www.emergencyinfobc.gov.bc.ca/18aug23a/"}
+    ]
+  },
+  {
+    "id": "yellowknife-2023",
+    "category": "wildfire",
+    "title": "2023 Yellowknife wildfire evacuation",
+    "place": "Yellowknife, Northwest Territories",
+    "date": "2023-08-16",
+    "lat": 62.454,
+    "lon": -114.371,
+    "pattern": "\\byellowknife\\b",
+    "details": "On August 16, 2023, the Northwest Territories ordered Yellowknife, N’dilo, Dettah and the Ingraham Trail to evacuate as wildfires threatened the area. The map shows Yellowknife and its surroundings.",
+    "history": "The territorial review estimates the Behchokǫ̀–Yellowknife fire at 170,786 hectares (about 1,708 square kilometres) when it was contained on September 13, 2023. That estimate covers the full fire perimeter. The review attributes the fire to lightning and records its discovery on June 28, 2023, about 60 kilometres northwest of Yellowknife. On August 16, the fire was about 15–20 kilometres from Yellowknife. Yellowknife, Ndilǫ, Dettah and the Ingraham Trail were ordered to evacuate on August 16, 2023. The evacuation order was lifted on September 6, about three weeks later, and residents began returning.",
+    "sources": [
+      {"label": "Northwest Territories wildfire review · fire size and containment", "href": "https://www.gov.nt.ca/sites/flagship/files/documents/1._nwt_wildfire_response_review_report_and_appendices_final_compressed-9k.pdf#page=181"},
+      {"label": "Northwest Territories wildfire review · timeline and ignition", "href": "https://www.gov.nt.ca/sites/flagship/files/documents/1._nwt_wildfire_response_review_report_and_appendices_final_compressed-9k.pdf#page=168"},
+      {"label": "Northwest Territories August 16 evacuation order", "href": "https://www.gov.nt.ca/sites/flagship/files/resources/evacuation_order_yellowknife_and_area_august_16_2023.pdf"}
+    ]
+  },
+  {
+    "id": "tantallon-2023",
+    "category": "wildfire",
+    "title": "2023 Upper Tantallon wildfire",
+    "place": "Upper Tantallon, Nova Scotia",
+    "date": "2023-05-28",
+    "lat": 44.706,
+    "lon": -63.829,
+    "pattern": "\\b(?:tantallon|halifax)\\b",
+    "details": "The Upper Tantallon wildfire began on May 28, 2023. It spread through communities northwest of Halifax, forcing evacuations and destroying homes.",
+    "sources": [
+      {"label": "Nova Scotia wildfire response review", "href": "https://novascotia.ca/natr/forestprotection/wildfire/nova-scotia-wildfires-2023-after-action-report.pdf#page=8"}
+    ]
+  },
+  {
+    "id": "dauphin-2026",
+    "category": "flood",
+    "title": "2026 Dauphin flood",
+    "place": "Dauphin, Manitoba",
+    "date": "2026-06-28",
+    "lat": 51.149,
+    "lon": -100.050,
+    "pattern": "\\bdauphin\\b",
+    "details": "Heavy rain starting the evening of June 28, 2026, caused flooding in Dauphin. The city reported flooding on streets and properties and declared a local state of emergency on July 1.",
+    "sources": [
+      {"label": "City of Dauphin flood updates", "href": "https://dauphin.ca/flooding"},
+      {"label": "Public Safety Canada flood response", "href": "https://www.canada.ca/en/public-safety-canada/news/2026/07/minister-olszewski-approves-emergency-assistance-with-the-response-and-recovery-from-the-significant-flooding-in-the-province-of-manitoba.html"}
+    ]
+  },
+  {
+    "id": "coquitlam-2024",
+    "category": "flood",
+    "title": "2024 Coquitlam flood",
+    "place": "Coquitlam, British Columbia",
+    "date": "2024-10-19",
+    "lat": 49.285,
+    "lon": -122.762,
+    "pattern": "\\bcoquitlam\\b",
+    "details": "A storm brought heavy rain and flooding to Coquitlam and other communities on the south coast of British Columbia from October 18 to 20, 2024. The comparison uses October 19, when the storm brought flooding across the region.",
+    "sources": [
+      {"label": "British Columbia flood recovery report", "href": "https://news.gov.bc.ca/releases/2024EMCR0047-001600"},
+      {"label": "BC Parks storm impacts", "href": "https://engage.gov.bc.ca/bcparksblog/2025/01/20/atmospheric-river-and-fire-impacts-continue-to-effect-bc-parks-in-2024/"}
+    ]
+  },
+  {
+    "id": "montreal-debby-2024",
+    "category": "flood",
+    "title": "2024 Montréal flood from Debby",
+    "place": "Montréal, Quebec",
+    "date": "2024-08-09",
+    "lat": 45.501,
+    "lon": -73.681,
+    "pattern": "\\b(?:debby|montreal)\\b",
+    "details": "The remains of tropical storm Debby brought extreme rain to Montréal on August 9, 2024. Roads and buildings flooded. Street flooding can recede before a satellite passes over.",
+    "sources": [
+      {"label": "Environment and Climate Change Canada 2024 review", "href": "https://www.canada.ca/en/environment-climate-change/services/ten-most-impactful-weather-stories/2024.html"}
+    ]
+  },
+  {
+    "id": "toronto-2024",
+    "category": "flood",
+    "title": "2024 Toronto flash flood",
+    "place": "Don River, Toronto, Ontario",
+    "date": "2024-07-16",
+    "lat": 43.686,
+    "lon": -79.344,
+    "pattern": "\\b(?:toronto|don river|don valley)\\b",
+    "details": "Heavy rain on July 16, 2024, flooded major roads in Toronto, including the Don Valley Parkway. The map covers the Don River valley. Narrow or short-lived flooding can be hard to see in these images.",
+    "sources": [
+      {"label": "Environment and Climate Change Canada 2024 review", "href": "https://www.canada.ca/en/environment-climate-change/services/ten-most-impactful-weather-stories/2024.html"}
+    ]
+  },
+  {
+    "id": "bedford-sackville-2023",
+    "category": "flood",
+    "title": "2023 Bedford–Sackville flood",
+    "place": "Bedford and Sackville, Nova Scotia",
+    "date": "2023-07-21",
+    "lat": 44.738,
+    "lon": -63.668,
+    "pattern": "\\b(?:bedford|sackville|halifax)\\b",
+    "details": "Repeated thunderstorms on July 21 and 22, 2023, brought exceptional rainfall to Bedford, Sackville and nearby communities. Floodwater washed out roads and damaged or destroyed bridges.",
+    "sources": [
+      {"label": "Environment and Climate Change Canada 2023 review", "href": "https://www.canada.ca/en/environment-climate-change/services/top-ten-weather-stories/2023.html"},
+      {"label": "Public Safety Canada flood response", "href": "https://www.canada.ca/en/public-safety-canada/news/2023/07/government-of-canada-provides-assistance-to-nova-scotia-in-response-to-extreme-flooding.html"}
+    ]
+  },
+  {
+    "id": "port-aux-basques-2022",
+    "category": "flood",
+    "title": "2022 Hurricane Fiona coastal flood",
+    "place": "Port aux Basques, Newfoundland and Labrador",
+    "date": "2022-09-24",
+    "lat": 47.580,
+    "lon": -59.140,
+    "pattern": "\\b(?:port aux basques|fiona)\\b",
+    "details": "On September 24, 2022, Fiona drove seawater onto the coast of southwestern Newfoundland. The surge destroyed homes and damaged waterfront infrastructure around Port aux Basques. Water levels may have fallen by the time of the next image.",
+    "sources": [
+      {"label": "Newfoundland and Labrador storm impact statement", "href": "https://www.gov.nl.ca/releases/2022/exec/1006n05/"},
+      {"label": "Port aux Basques local account", "href": "https://www.gov.nl.ca/eccc/files/1-Fiona-Presentation-Brian-Button.pdf#page=3"}
+    ]
+  },
+  {
+    "id": "sechelt-2025",
+    "category": "earthquake",
+    "title": "2025 Sechelt earthquake",
+    "place": "Near Sechelt, British Columbia",
+    "date": "2025-02-21",
+    "lat": 49.68,
+    "lon": -123.62,
+    "pattern": "\\bsechelt\\b",
+    "details": "Earthquakes Canada recorded a magnitude 4.7 earthquake northeast of Sechelt on February 21, 2025. People felt shaking around the region. A satellite image can show visible changes at the surface, while felt shaking is recorded separately.",
+    "sources": [
+      {"label": "Earthquakes Canada Sechelt event report", "href": "https://earthquakescanada.nrcan.gc.ca/recent/2025/20250221.2126/index-en.php"}
+    ]
+  },
+  {
+    "id": "bella-bella-offshore-2024",
+    "category": "earthquake",
+    "title": "2024 Offshore British Columbia earthquake",
+    "place": "West of Bella Bella, British Columbia",
+    "date": "2024-09-15",
+    "lat": 51.36,
+    "lon": -130.95,
+    "pattern": "\\b(?:bella bella|offshore british columbia|offshore bc)\\b",
+    "details": "A magnitude 6.5 earthquake struck offshore on September 15, 2024, and was lightly felt on Haida Gwaii, northern Vancouver Island and the north coast. The map is centred over the offshore epicentre. Earthquakes Canada reported no damage and expected no tsunami.",
+    "sources": [
+      {"label": "Earthquakes Canada offshore event report", "href": "https://earthquakescanada.nrcan.gc.ca/recent/2024/20240915.2222/index-en.php"}
+    ]
+  },
+  {
+    "id": "reno-2022",
+    "category": "earthquake",
+    "title": "2022 Reno earthquake sequence",
+    "place": "Near Reno, Peace River region, Alberta",
+    "date": "2022-11-29",
+    "lat": 56.12,
+    "lon": -116.70,
+    "pattern": "\\b(?:reno|peace river)\\b",
+    "details": "A series of earthquakes shook an area east of Reno, Alberta, on November 29, 2022. Earthquakes Canada used satellite radar to detect ground movement. Its analysis tracked shifts in the ground surface, which are different from changes in radar brightness on this map.",
+    "sources": [
+      {"label": "Earthquakes Canada November 29 event report", "href": "https://www.earthquakescanada.nrcan.gc.ca/recent/2022/20221130.0055/index-en.php"},
+      {"label": "Earthquakes Canada satellite ground-movement analysis", "href": "https://www.earthquakescanada.nrcan.gc.ca/historic-historique/events/20221129-en.php"}
+    ]
+  },
+  {
+    "id": "tatshenshini-2017",
+    "category": "earthquake",
+    "title": "2017 Tatshenshini–Alsek earthquakes",
+    "place": "Tatshenshini–Alsek Park, British Columbia",
+    "date": "2017-05-01",
+    "lat": 59.85,
+    "lon": -136.55,
+    "pattern": "\\b(?:tatshenshini|alsek|haines junction|whitehorse)\\b",
+    "details": "Two earthquakes around magnitude 6 struck the Tatshenshini–Alsek area on May 1, 2017. Shaking was felt in Haines Junction and Whitehorse, where minor damage was reported. The map centres on the first earthquake.",
+    "sources": [
+      {"label": "Earthquakes Canada May 1 event report", "href": "https://www.earthquakescanada.nrcan.gc.ca/recent/2017/20170501.1231/index-en.php"},
+      {"label": "Geological Survey of Canada ground-motion report", "href": "https://publications.gc.ca/site/eng/9.854730/publication.html"}
+    ]
+  },
+  {
+    "id": "esker-lake-2026",
+    "category": "tornado",
+    "title": "2026 Esker Lake tornado",
+    "place": "Esker Lake, near Mattawa, Ontario",
+    "date": "2026-08-29",
+    "lat": 46.0751,
+    "lon": -78.0188,
+    "pattern": "\\b(?:esker lake|mattawa)\\b",
+    "details": "The Northern Tornadoes Project identified a path of damaged trees south of Bissett Creek from the August 29, 2026, tornado. The map centres on the area of heaviest reported damage.",
+    "sources": [
+      {"label": "Northern Tornadoes Project damage-track report", "href": "https://www.uwo.ca/ntp/blog/2026/three_tornadoes_near_the_onqc_border_on_aug_29.html"}
+    ]
+  },
+  {
+    "id": "whitefish-lake-2025",
+    "category": "tornado",
+    "title": "2025 Whitefish Lake tornado",
+    "place": "Whitefish Lake, near White River, Ontario",
+    "date": "2025-07-28",
+    "lat": 48.5449,
+    "lon": -85.2423,
+    "pattern": "\\b(?:whitefish lake|white river)\\b",
+    "details": "The Northern Tornadoes Project found a trail of tree damage near Whitefish Lake left by the July 28, 2025, tornado. The documented path was about 9.6 kilometres long.",
+    "sources": [
+      {"label": "Northern Tornadoes Project satellite damage survey", "href": "https://www.uwo.ca/ntp/blog/2025/first_batch_of_tornadoes_based_on_aiassisted_satellite_review.html"}
+    ]
+  },
+  {
+    "id": "ayr-2024",
+    "category": "tornado",
+    "title": "2024 Wolverton–Ayr tornado",
+    "place": "Wolverton and Ayr, Ontario",
+    "date": "2024-08-17",
+    "lat": 43.2983,
+    "lon": -80.4786,
+    "pattern": "\\b(?:wolverton|ayr)\\b",
+    "details": "A tornado moved from near Wolverton toward Ayr on August 17, 2024. A ground and drone survey documented damage to buildings and trees. Researchers also found tree damage in satellite imagery along the path.",
+    "sources": [
+      {"label": "Northern Tornadoes Project field survey", "href": "https://www.uwo.ca/ntp/blog/2024/ef2_tornado_in_sw_on_on_august_17.html"}
+    ]
+  },
+  {
+    "id": "barrhaven-2023",
+    "category": "tornado",
+    "title": "2023 Barrhaven tornadoes",
+    "place": "Barrhaven, Ottawa, Ontario",
+    "date": "2023-07-13",
+    "lat": 45.2655,
+    "lon": -75.7594,
+    "pattern": "\\bbarrhaven\\b",
+    "details": "Two tornadoes crossed parts of Barrhaven on July 13, 2023. A ground and drone survey found damaged roofs and trees along two narrow paths. Damage to individual homes may be too small to identify on this map.",
+    "sources": [
+      {"label": "Northern Tornadoes Project Barrhaven survey", "href": "https://www.uwo.ca/ntp/blog/2023/tornadoes_at_ottawa_and_mirabel.html"}
+    ]
+  },
+  {
+    "id": "didsbury-2023",
+    "category": "tornado",
+    "title": "2023 Didsbury–Carstairs tornado",
+    "place": "Between Didsbury and Carstairs, Alberta",
+    "date": "2023-07-01",
+    "lat": 51.6081,
+    "lon": -114.0966,
+    "pattern": "\\b(?:didsbury|carstairs)\\b",
+    "details": "On July 1, 2023, a powerful tornado crossed farmland south of Didsbury and north of Carstairs. It damaged homes and farm buildings. High-resolution satellite imagery used by the survey team showed crop and tree damage in parts of the path.",
+    "sources": [
+      {"label": "Northern Tornadoes Project ground, drone and satellite survey", "href": "https://www.uwo.ca/ntp/blog/2023/didsbury_ab_tornado_an_ef4.html"}
+    ]
+  }
+]
