@@ -445,6 +445,18 @@ const normalizeDate = (iso,key) => key==='ndvi'?iso.slice(0,7)+'-01':iso;
 
 function status(message,error=false){
  $('status').textContent=message;$('status').classList.toggle('error',error);
+ const banner=$('map-status-banner');
+ const bText=$('map-status-text');
+ const bClose=$('map-status-close');
+ if(banner&&bText){
+  const text=(message||'').trim();
+  const loading=!error&&/(?:…|\.{3}|loading|finding|checking|connecting|preparing|chargement|v[eé]rification)/i.test(text);
+  banner.hidden=!text;
+  banner.classList.toggle('is-loading',loading);
+  banner.classList.toggle('is-error',Boolean(error&&text));
+  bText.textContent=text;
+  if(bClose)bClose.hidden=!error;
+ }
  if(error&&!state.active&&!state.highres.a&&!state.highres.b){
   $('legend-text').textContent=state.lang==='fr'?'Cartographie de référence non datée':'Undated reference cartography';
   for(const period of ['a','b']){
@@ -1012,14 +1024,16 @@ async function requestEventScenes(params,signal){
     cache:'no-store',headers:{Accept:'application/json'}
    });
   }catch(error){
-   if(signal.aborted||retries>=3||!['TimeoutError','TypeError'].includes(error.name))throw error;
+   if(signal.aborted||retries>=5||!['TimeoutError','TypeError'].includes(error.name))throw error;
   }
-  const temporary=!response||([429,502,503,504].includes(response.status)&&retries<3);
+  const contentType=response?.headers.get('content-type')||'';
+  const nonJsonServerError=Boolean(response&&response.status>=500&&!contentType.includes('application/json'));
+  const temporary=!response||(([429,500,502,503,504].includes(response.status)||nonJsonServerError)&&retries<5);
   if(temporary)retries++;
   else if(response.status===202)retries=0;
   else{
    const json=await response.json().catch(()=>null);
-   if(!json)throw new Error('Regional processing could not reach the Python Explorer.');
+   if(!json)throw new Error('The image server was temporarily busy or restarted. Please click Retry.');
    if(!response.ok){
     const detail=typeof json.error==='string'?json.error:typeof json.message==='string'?json.message:'Scene processing failed. Try another date or a smaller area.';
     throw new Error(detail);
@@ -1801,6 +1815,7 @@ async function init(){
 
  // Change Summary dismiss & Collapsible Legend toggle
  $('close-summary')?.addEventListener('click',()=>{$('change-summary').hidden=true;});
+ $('map-status-close')?.addEventListener('click',()=>{$('map-status-banner').hidden=true;});
  $('event-filter-input')?.addEventListener('input',()=>renderEventPicker(state.activeDisaster));
  $('event-picker-close')?.addEventListener('click',()=>{$('event-picker').hidden=true;});
  $('legend-toggle')?.addEventListener('click',()=>{

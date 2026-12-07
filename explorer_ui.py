@@ -279,6 +279,26 @@ body { height: 100dvh; color: #e8ecf0; background: var(--paper); }
   border-radius: .45rem; padding: .6rem .7rem; margin: .6rem 0 0; background: #322420;
 }
 #latest { height: 1px; }
+.thinking-bubble {
+  display: inline-flex; align-items: center; gap: .45rem;
+  margin-top: .45rem; padding: .5rem .72rem; border-radius: .65rem;
+  background: #1d232c; border: 1px solid #354152; color: #b7c5d8; font-size: .82rem;
+}
+.thinking-dots { display: inline-flex; gap: 4px; align-items: center; }
+.thinking-dots i {
+  display: inline-block; width: 6px; height: 6px; border-radius: 50%;
+  background: #8fc4ff; animation: chat-pulse 1.1s ease-in-out infinite;
+}
+.thinking-dots i:nth-child(2) { animation-delay: .18s; }
+.thinking-dots i:nth-child(3) { animation-delay: .36s; }
+@keyframes chat-pulse {
+  0%, 80%, 100% { transform: scale(.65); opacity: .35; }
+  40% { transform: scale(1.1); opacity: 1; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .thinking-dots i { animation: none !important; opacity: .8; }
+}
+
 """
 
 MAP_STYLE = """
@@ -409,13 +429,7 @@ EMBED_STYLE = """
 """
 
 COMPARISON_MAP_STYLE = """
-.observation-status {
-  position: absolute; z-index: 410; top: calc(96px + var(--map-top-inset)); left: 16px;
-  margin: 0; padding: .52rem .62rem; border-radius: .35rem;
-  max-width: min(360px, calc(100% - 100px)); min-height: auto;
-  background: #171c23ee; color: #e0e6ed; border: 1px solid #8f9aaa4d;
-  font-size: .74rem; line-height: 1.35;
-}
+.observation-status { display: none !important; }
 .observation-status.error { color: #ffe0cb; border-color: #ffc29a66; }
 .map-workspace:has(.observation-status.error) .period-tag span { text-decoration: dotted underline; }
 @media (max-width: 749px) {
@@ -745,4 +759,4 @@ def chat_page(session_id, nonce, turns, gemini_enabled, colab, error="", open_co
     <p id="chat-hint">{hint}</p>
   </form>
 </div>"""
-    return document("Explorer assistant", content + "<script>(function(){function scrollBottom(){var log=document.querySelector('.chat-log');if(log)log.scrollTop=log.scrollHeight;}if(document.readyState==='loading'){document.addEventListener('DOMContentLoaded',scrollBottom);}else{scrollBottom();}window.addEventListener('load',function(){scrollBottom();setTimeout(scrollBottom,120);});})();</script>", CHAT_STYLE, CHAT_VIEW_SCRIPT)
+    return document("Explorer assistant", content + '<script>(function(){\n  function showPending(q){\n    q=(q||\'\').trim(); if(!q) return;\n    var log=document.querySelector(\'.chat-log\'); if(!log) return;\n    var w=log.querySelector(\'.welcome\'); if(w) w.style.display=\'none\';\n    var s=log.querySelector(\'.starters\'); if(s) s.style.display=\'none\';\n    if(log.querySelector(\'.pending-turn\')) return;\n    var art=document.createElement(\'article\');\n    art.className=\'turn pending-turn\';\n    var asked=document.createElement(\'div\'); asked.className=\'asked\';\n    var p=document.createElement(\'p\'); p.textContent=q; asked.appendChild(p);\n    var head=document.createElement(\'div\'); head.className=\'reply-head\';\n    head.innerHTML=\'<strong>Explorer assistant</strong>\';\n    var think=document.createElement(\'div\'); think.className=\'thinking-bubble\';\n    think.innerHTML=\'<span class="thinking-dots"><i></i><i></i><i></i></span><span>Analyzing map &amp; event…</span>\';\n    art.appendChild(asked); art.appendChild(head); art.appendChild(think);\n    var latest=document.getElementById(\'latest\');\n    if(latest) log.insertBefore(art, latest); else log.appendChild(art);\n    log.scrollTop=log.scrollHeight;\n  }\n  document.addEventListener(\'DOMContentLoaded\',function(){\n    var comp=document.querySelector(\'.composer\');\n    if(comp){\n      comp.addEventListener(\'submit\',function(){\n        var inp=document.getElementById(\'question\');\n        if(inp && inp.value.trim()){\n          showPending(inp.value);\n          setTimeout(function(){\n            inp.readOnly=true;\n            var btn=comp.querySelector(\'.send-question\'); if(btn) btn.disabled=true;\n          }, 0);\n        }\n      });\n    }\n    document.querySelectorAll(\'.starters button\').forEach(function(b){\n      b.addEventListener(\'click\',function(){ showPending(b.value || b.textContent); });\n    });\n  });\n})();</script>' + "<script>(function(){function scrollBottom(){var log=document.querySelector('.chat-log');if(log)log.scrollTop=log.scrollHeight;}if(document.readyState==='loading'){document.addEventListener('DOMContentLoaded',scrollBottom);}else{scrollBottom();}window.addEventListener('load',function(){scrollBottom();setTimeout(scrollBottom,120);});})();</script>", CHAT_STYLE, CHAT_VIEW_SCRIPT)

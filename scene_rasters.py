@@ -17,7 +17,8 @@ SAS_SERVICE = "https://planetarycomputer.microsoft.com/api/sas/v1"
 MAX_EDGE_PIXELS = 1350
 MAX_AOI_METRES = 75_000
 LOOK_AROUND = timedelta(days=7)
-AUTO_WINDOWS = {"sentinel": 14, "nbr": 20, "ndwi": 14, "sar": 21}
+AUTO_WINDOWS = {"sentinel": 14, "nbr": 20, "ndwi": 14, "sar": 21, "sar-vh-difference": 24, "sar-vv-repeat": 36}
+RADAR_DIFF_LAYERS = frozenset(("sar-vh-difference", "sar-vv-repeat"))
 EXPANDED_OPTICAL_WINDOW = 42
 PRE_EVENT_LOOKBACK = timedelta(weeks=8)
 CLOUD_TARGET = .10
@@ -28,6 +29,7 @@ NBR_RAMP = ((-1, "#80495b"), (-.25, "#b46b59"), (0, "#d8b779"), (.35, "#aaba77")
 NDWI_RAMP = ((-1, "#95744f"), (0, "#ddd8bb"), (.2, "#87bcca"), (.5, "#4189b8"), (1, "#174b85"))
 DNBR_CLASSES = ((-.10, "#6396b4"), (.10, "#f7ebbd"), (.27, "#edbd64"), (.44, "#dc8743"), (.66, "#bf5334"), (2.01, "#972c29"))
 SAR_RAMP = ((-30, "#202020"), (0, "#e8e8e8"))
+SAR_DIFF_RAMP = ((-7, "#356da8"), (0, "#f1eee4"), (7, "#b23a48"))
 
 
 class SceneUnavailable(RuntimeError):
@@ -433,7 +435,7 @@ def _raster(candidate, product, grid, polarization, band_workers):
         else:
             np.log10(power, out=db, where=(power > 0) & np.isfinite(power))
             db *= 10
-        return _ramp(db, SAR_RAMP), None
+        return _ramp(db, SAR_RAMP), db
     left, right, _ = _asset_keys(product, candidate.collection)
     clear = _usable_mask(_read_quality_band(candidate, grid), candidate, product)
     if clear.mean() < MIN_COVERAGE:
@@ -478,6 +480,115 @@ def _metadata(candidate, grid, native_m, polarization):
     return metadata
 
 
+
+def _render_radar_difference(layer, target_dates, bounds, size, anchor, periods, auto_dates, errors):
+    import numpy as np
+
+    pol = "vh" if layer == "sar-vh-difference" else "vv"
+    grid = _grid(bounds, size, 10)
+    try:
+        if layer == "sar-vv-repeat":
+            # Pick two distinct pre-event Sentinel-1 VV passes on the same orbit before the event date
+            ref_end = (anchor - timedelta(days=1)) if anchor else min(target_dates)
+            ref_start = max(IMAGERY[layer].first_day, ref_end - timedelta(days=54))
+            cands = _candidates("sar", PLANETARY_COMPUTER, "sentinel-1-rtc", bounds, ref_end, ref_start, ref_end, True, limit=12)
+            cands = [c for c in cands if pol in c.polarizations]
+            # Build pairs (earlier, later) preferring same orbit and 6-24 day repeat interval
+            pair_list = []
+            for i in range(len(cands)):
+                for j in range(i + 1, len(cands)):
+                    a, b = (cands[i], cands[j]) if cands[i].day < cands[j].day else (cands[j], cands[i])
+                    gap = (b.day - a.day).days
+                    if gap < 4:
+                        continue
+                    same_orb = bool(a.orbit and a.orbit == b.orbit)
+                    score = (0 if same_orb else 40) + abs(gap - 12) + abs((ref_end - b.day).days)
+                    pair_list.append((score, a, b, same_orb))
+            pair_list.sort(key=lambda x: x[0])
+            ranked_pairs = [(a, b, same_orb) for _, a, b, same_orb in pair_list[:6]]
+        else:
+            # sar-vh-difference: baseline (Period A) vs comparison (Period B)
+            if len(target_dates) == 1:
+                t_b = target_dates[0]
+                t_a = (anchor - timedelta(days=12)) if (anchor and anchor <= t_b) else (t_b - timedelta(days=18))
+                pair_dates = (max(IMAGERY[layer].first_day, t_a), t_b)
+            else:
+                pair_dates = target_dates
+            groups = _candidate_groups((PLANETARY_COMPUTER, "sentinel-1-rtc"), "sar", pair_dates, bounds, anchor, True, days=AUTO_WINDOWS[layer], limit=8)
+            groups = [[c for c in g if pol in c.polarizations] for g in groups]
+            ranked_pairs = []
+            if all(groups):
+                scored = []
+                for a in groups[0]:
+                    for b in groups[1]:
+                        if a.item["id"] == b.item["id"] or a.day == b.day:
+                            continue
+                        same_orb = bool(a.orbit and a.orbit == b.orbit)
+                        score = (0 if same_orb else 35) + a.priority + b.priority
+                        scored.append((score, a, b, same_orb))
+                scored.sort(key=lambda x: x[0])
+                ranked_pairs = [(a, b, same_orb) for _, a, b, same_orb in scored[:6]]
+    except (OSError, ValueError) as err:
+        raise SceneUnavailable("The Sentinel-1 radar catalogue could not be reached. Try again shortly.") from err
+
+    if not ranked_pairs:
+        raise SceneUnavailable(f"No matching Sentinel-1 {pol.upper()} repeat passes found near these dates.")
+
+    rendered = {}
+    with ThreadPoolExecutor(max_workers=2) as pool, ThreadPoolExecutor(max_workers=4) as bands:
+        def load_sar(cand):
+            key = cand.item["id"]
+            if key not in rendered:
+                try:
+                    px, db = _raster(cand, "sar", grid, pol, bands)
+                    cov = np.count_nonzero(np.isfinite(db)) / db.size
+                    rendered[key] = (px, db) if cov >= MIN_COVERAGE else None
+                except errors:
+                    rendered[key] = None
+            return rendered[key]
+
+        for a_cand, b_cand, same_orb in ranked_pairs:
+            try:
+                fa, fb = pool.submit(load_sar, a_cand), pool.submit(load_sar, b_cand)
+                ra, rb = fa.result(), fb.result()
+                if ra is None or rb is None:
+                    continue
+                px_a, db_a = ra
+                _, db_b = rb
+                valid = np.isfinite(db_a) & np.isfinite(db_b)
+                overlap = float(np.count_nonzero(valid)) / valid.size
+                if overlap < MIN_COVERAGE:
+                    continue
+                diff = np.full(db_a.shape, np.nan, dtype=np.float32)
+                diff[valid] = np.clip(db_b[valid] - db_a[valid], -7.0, 7.0)
+                diff_px = _ramp(diff, SAR_DIFF_RAMP)
+                meta_a = _metadata(a_cand, grid, 10, pol)
+                meta_b = _metadata(b_cand, grid, 10, pol)
+                diff_meta = {
+                    **meta_b,
+                    "product": layer,
+                    "baseline_date": meta_a["date"],
+                    "baseline_source": meta_a["source"],
+                    "comparison_date": meta_b["date"],
+                    "overlap_percent": round(100 * overlap, 1),
+                }
+                records = {}
+                images = {}
+                if periods == ("a",):
+                    records["a"] = diff_meta
+                    images["a"] = _geotiff(diff_px, grid)
+                else:
+                    records["a"] = {**meta_a, "product": "sar"}
+                    images["a"] = _geotiff(px_a, grid)
+                    records["b"] = diff_meta
+                    images["b"] = _geotiff(diff_px, grid)
+                manifest = {"layer": layer, "bounds": list(bounds), "periods": records, "same_orbit": same_orb}
+                return manifest, images
+            except errors:
+                continue
+    raise SceneUnavailable(f"No overlapping Sentinel-1 {pol.upper()} passes had usable radar coverage for this area.")
+
+
 def render_scenes(layer, dates, bounds, *, event_date=None, periods=("a", "b"), polarization=None, auto_dates=False):
     """Return (manifest, RGB GeoTIFF bytes by period) for a bounded event request."""
     if layer not in SCENE_LAYERS or tuple(periods) not in (("a",), ("b",), ("a", "b")):
@@ -501,6 +612,8 @@ def render_scenes(layer, dates, bounds, *, event_date=None, periods=("a", "b"), 
         raise SceneUnavailable("Event imagery requires Rasterio and NumPy. Install the notebook dependencies and relaunch.") from error
 
     errors = (OSError, ValueError, SceneUnavailable, rasterio.errors.RasterioError)
+    if layer in RADAR_DIFF_LAYERS:
+        return _render_radar_difference(layer, target_dates, bounds, size, anchor, tuple(periods), auto_dates, errors)
     prefer_clear = auto_dates and layer != "sar"
     options = (_auto_optical_groups(layer, target_dates, bounds, size, anchor, errors) if prefer_clear
                else _select_candidates(layer, target_dates, bounds, anchor, auto_dates))

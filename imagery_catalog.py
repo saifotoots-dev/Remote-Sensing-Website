@@ -42,6 +42,11 @@ IMAGERY = {
     "sar": Product("Cloud-Penetrating Radar – SAR (Sentinel-1)", date(2014, 10, 1),
                    "Radar backscatter comes from the selected Sentinel-1 polarization. Dark tones indicate weak returns, which can include smooth open water or radar shadow. "
                    "Rough water, buildings and vegetation can change that pattern."),
+    "sar-vh-difference": Product("VH Backscatter Difference – Comparison − Baseline (Sentinel-1)", date(2014, 10, 1),
+                                 "Subtracts baseline Sentinel-1 VH backscatter from the comparison acquisition on the same radar track (in dB, clipped at ±7 dB). "
+                                 "Blue tones indicate backscatter decrease (such as smoother water or surface loss); red tones indicate increase (such as rougher debris or wet snow)."),
+    "sar-vv-repeat": Product("Pre-event VV Repeat Difference – Baseline Check (Sentinel-1)", date(2014, 10, 1),
+                             "Compares two Sentinel-1 VV passes acquired before the event on the same orbit to measure natural pre-event backscatter variation (clipped at ±7 dB)."),
     "ndsi": Product("Snow & Ice Cover – NDSI (MODIS Terra)", date(2000, 2, 24),
                     "The product uses NDSI to identify snow cover. Use the legend to separate snow detections, cloud and missing observations. "
                     "This product does not estimate snow depth.",

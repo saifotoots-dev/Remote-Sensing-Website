@@ -181,6 +181,11 @@
   </div>
 
   <button id="mobile-open" class="mobile-only map-mobile-button" aria-controls="controls" aria-expanded="false"><svg aria-hidden="true"><use href="#i-sliders"/></svg> <span data-i18n="map_controls">Map controls</span></button>
+  <div id="map-status-banner" class="map-status-banner" role="status" aria-live="polite" hidden>
+   <span class="loading-spinner" aria-hidden="true"></span>
+   <span id="map-status-text"></span>
+   <button type="button" id="map-status-close" class="map-status-close" aria-label="Dismiss status" hidden>×</button>
+  </div>
   <div class="map-heading"><span class="coverage-dot"></span><span id="heading-scope" data-i18n="canada_wide">CANADA-WIDE EXPLORATION</span><b>13 provinces &amp; territories</b></div>
 
   <div class="map-tools" aria-label="Map tools">
