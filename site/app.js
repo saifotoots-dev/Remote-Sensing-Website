@@ -259,6 +259,11 @@ const I18N = {
   retry_imagery:'Retry imagery',
   explore_case_studies:'Explore case studies',
   export_record:'Export comparison record',
+  save_snapshot:'Save snapshot (PNG)',
+  copy_link:'Copy shareable link',
+  imagery_opacity:'Overlay opacity',
+  recommended:'Recommended',
+  ask_spot:'Ask AI about this spot',
   data_methods:'Data & methods',
   footer_sub:'Remote sensing & applications',
   badge_before:'Before',
@@ -348,6 +353,11 @@ const I18N = {
   retry_imagery:'Réessayer l’imagerie',
   explore_case_studies:'Explorer les études de cas',
   export_record:'Exporter la comparaison',
+  save_snapshot:'Enregistrer un aperçu (PNG)',
+  copy_link:'Copier le lien de partage',
+  imagery_opacity:'Opacité de la couche',
+  recommended:'Recommandé',
+  ask_spot:'Demander à l’IA sur ce point',
   data_methods:'Données et méthodes',
   footer_sub:'Télédétection et applications',
   badge_before:'Avant',
@@ -382,10 +392,18 @@ const I18N = {
  }
 };
 
+const RECOMMENDED_LAYERS = {
+ wildfire:['nbr','falsecolor','sentinel'],
+ flood:['sar','ndwi','sar-vh-difference'],
+ earthquake:['sar-vh-difference','sar','sentinel'],
+ tornado:['sentinel','nbr','falsecolor']
+};
+
 const CANADA_BOUNDS = [[41.67,-141.01],[83.12,-52.64]];
 const state = {
  mode:'swipe',
  singlePeriod:'a',
+ opacity:1,
  active:null,
  activeDisaster:null,
  activeEventId:null,
@@ -502,7 +520,8 @@ function makeMap(id){
 
 function updateSwipeBadges(){
  const key=$('dataset')?.value||'viirs';
- const a=$('date-a')?.value, b=$('date-b')?.value;
+ const a=state.highres.a?.observation?.date||state.active?.a||$('date-a')?.value;
+ const b=state.highres.b?.observation?.date||state.active?.b||$('date-b')?.value;
  if($('swipe-date-a')&&a)$('swipe-date-a').textContent=dateLabel(a,key).toUpperCase();
  if($('swipe-date-b')&&b)$('swipe-date-b').textContent=dateLabel(b,key).toUpperCase();
 }
@@ -587,10 +606,16 @@ function createNationalLayer(dataset,date){
  }
  return L.tileLayer(tileUrl(dataset,date),options);
 }
-function setupQuickLayers(dataset,layers){
- const toggle=layers.querySelector('summary');
- const choices=layers.querySelector('.layer-choices');
- choices.replaceChildren();
+function activeHazardCategory(){
+ if(state.activeDisaster&&RECOMMENDED_LAYERS[state.activeDisaster])return state.activeDisaster;
+ const cat=$('comparison-settings')?.dataset?.category;
+ return cat&&RECOMMENDED_LAYERS[cat]?cat:null;
+}
+function buildLayerButtons(dataset,container,onSelect){
+ if(!container)return;
+ container.replaceChildren();
+ const cat=activeHazardCategory();
+ const recs=new Set(cat?RECOMMENDED_LAYERS[cat]:[]);
  for(const group of dataset.querySelectorAll('optgroup')){
   const section=document.createElement('div');
   section.className='layer-category';
@@ -601,13 +626,19 @@ function setupQuickLayers(dataset,layers){
    const button=document.createElement('button');
    button.type='button';
    button.dataset.layer=option.value;
-   button.setAttribute('aria-pressed','false');
+   button.setAttribute('aria-pressed',String(dataset.value===option.value));
    const swatch=document.createElement('i');
-   swatch.className='layer-key '+DATASETS[option.value].swatch;
+   swatch.className='layer-key '+(DATASETS[option.value]?.swatch||'natural');
    swatch.setAttribute('aria-hidden','true');
    const title=document.createElement('span');
    const [purpose,detail]=option.textContent.split(' – ');
-   title.textContent=purpose;
+   title.append(document.createTextNode(purpose));
+   if(recs.has(option.value)){
+    const badge=document.createElement('em');
+    badge.className='rec-badge';
+    badge.textContent=t('recommended');
+    title.appendChild(badge);
+   }
    const name=document.createElement('small');
    name.textContent=detail||'';
    title.appendChild(name);
@@ -617,13 +648,20 @@ function setupQuickLayers(dataset,layers){
      dataset.value=option.value;
      dataset.dispatchEvent(new Event('change'));
     }
-    layers.open=false;
-    toggle.focus();
+    if(onSelect)onSelect();
    });
    section.appendChild(button);
   }
-  choices.appendChild(section);
+  container.appendChild(section);
  }
+}
+function setupQuickLayers(dataset,layers){
+ const toggle=layers.querySelector('summary');
+ buildLayerButtons(dataset,layers.querySelector('.layer-choices'),()=>{
+  layers.open=false;
+  toggle.focus();
+ });
+ buildLayerButtons(dataset,$('sidebar-layer-choices'),null);
 }
 function displayedProduct(period){
  const highres=state.highres[period];
@@ -954,7 +992,7 @@ async function applyComparison(){
     status('Some imagery tiles are unavailable. Gaps do not indicate no change.',true);
     showImageryAction('Retry imagery');
    });
-   layer.addTo(maps[p]);state.layers[p]=layer;
+   layer.addTo(maps[p]);layer.setOpacity(state.opacity);state.layers[p]=layer;
   }
   state.active={key,a,b,cloud:chosen.cloud,choice:imageryChoice(),verifiedAt:new Date().toISOString(),
    availability:chosen.note||'Dates published globally; local clear coverage not verified'};
@@ -1128,6 +1166,7 @@ async function applyEventComparison(key,a,b,useAuto){
    }else for(const {period,item} of entries)$('date-'+period).value=item.observation.date;
   }
   state.eventPair.choice=imageryChoice();
+  applyLayerOpacity(state.opacity*100);
   updateDisplayedLabels();
   if(manifest.periods.delta?.preview_url){
    const warmChange=()=>{
@@ -1341,6 +1380,7 @@ function selectDisaster(id){
   state.activeDisaster=null;
   state.activeEventId=null;
   setActiveHazardButton('canada');
+  setupQuickLayers($('dataset'),$('quick-layers'));
   $('change-summary').hidden=true;
   renderEventPicker(null);
   clearArea();
@@ -1356,6 +1396,7 @@ function selectDisaster(id){
  if($('event-filter-input'))$('event-filter-input').value='';
  renderEventPicker(id);
  setActiveHazardButton(id);
+ setupQuickLayers($('dataset'),$('quick-layers'));
  const meta=d[state.lang]||d.en;
  $('heading-scope').textContent=`${meta.name.toUpperCase()} · ${d.year}`;
 
@@ -1664,7 +1705,16 @@ function selectArea(bounds,name,fit=true){
    ...studyOutline(map.getContainer().classList.contains('burn-context'))}).addTo(map);
   state.selections.push({map,layer});
  }
- $('area-label').textContent=name;$('area-hint').textContent=`Selected bounds: ${bounds.getSouth().toFixed(2)}° to ${bounds.getNorth().toFixed(2)}° N · ${bounds.getWest().toFixed(2)}° to ${bounds.getEast().toFixed(2)}° E`;
+ $('area-label').textContent=name;
+ $('area-hint').textContent=`Selected bounds: ${bounds.getSouth().toFixed(2)}° to ${bounds.getNorth().toFixed(2)}° N · ${bounds.getWest().toFixed(2)}° to ${bounds.getEast().toFixed(2)}° E`;
+ if($('heading-scope')&&name&&name!==t('all_canada'))$('heading-scope').textContent=name.toUpperCase();
+ const wKm=111.32*(bounds.getEast()-bounds.getWest())*Math.cos((bounds.getNorth()+bounds.getSouth())*Math.PI/360);
+ const hKm=111.132*(bounds.getNorth()-bounds.getSouth());
+ const areaKm2=wKm*hKm;
+ if($('area-metrics')){
+  $('area-metrics').textContent=`${wKm.toFixed(1)} × ${hKm.toFixed(1)} km · ~${Math.round(areaKm2).toLocaleString(dateLocale())} km²`;
+  $('area-metrics').hidden=false;
+ }
  if(fit)maps.a.fitBounds(bounds,{padding:[60,70],maxZoom:11});
  if(DATASETS[$('dataset').value]?.scene||automaticDates)queueComparison();
 }
@@ -1674,6 +1724,8 @@ function clearArea(){
  state.selections.forEach(({map,layer})=>map.removeLayer(layer));state.selections=[];
  $('area-label').textContent=t('all_canada');
  $('area-hint').textContent=t('area_hint');
+ if($('area-metrics'))$('area-metrics').hidden=true;
+ if($('heading-scope'))$('heading-scope').textContent=t('canada_wide');
  if(DATASETS[$('dataset').value]?.scene){
   if(state.eventPair){
    clearHighres();
@@ -1768,10 +1820,196 @@ function exportRecord(){
  toast('Comparison record exported with dates, sources, area and limitations.');
 }
 
+
+/* ========== OVERLAY OPACITY (#3) ========== */
+function applyLayerOpacity(val){
+ const op=Math.max(0,Math.min(1,Number(val)/100));
+ state.opacity=op;
+ if($('opacity-val'))$('opacity-val').textContent=Math.round(op*100)+'%';
+ for(const p of ['a','b']){
+  if(state.highres[p]?.layer){
+   const lyr=state.highres[p].layer;
+   if(typeof lyr.setOpacity==='function')lyr.setOpacity(op);
+   else if(lyr.getContainer?.())lyr.getContainer().style.opacity=String(op);
+   if(lyr._image)lyr._image.style.opacity=String(op);
+  }else if(state.layers[p]){
+   state.layers[p].setOpacity(op);
+  }
+ }
+}
+
+/* ========== CLICK-TO-ASK SPOT PIN (#5) ========== */
+function askAssistantAboutSpot(lat,lon){
+ const coordText=`${Math.abs(lat).toFixed(4)}°${lat>=0?'N':'S'}, ${Math.abs(lon).toFixed(4)}°${lon>=0?'E':'W'}`;
+ const layerName=choiceLabel($('dataset').value);
+ const q=state.lang==='fr'
+  ? `Que voit-on exactement aux coordonnées ${coordText} sur la couche ${layerName}, et qu’est-ce qui a changé physiquement entre la période A et la période B ?`
+  : `What is visible at ${coordText} in the ${layerName} view, and what physically changed in the terrain between Period A and Period B there?`;
+ // Try parent Render/Colab chat iframe first
+ try{
+  const chatFrame=window.top?.document?.getElementById('assistant-chat');
+  const chatDoc=chatFrame?.contentDocument;
+  const inp=chatDoc?.getElementById('question');
+  const form=chatDoc?.querySelector('.composer');
+  if(inp&&form){
+   const toggle=window.top.document.getElementById('toggle-assistant');
+   if(toggle&&!toggle.checked)toggle.checked=true;
+   inp.value=q;
+   form.requestSubmit();
+   toast(state.lang==='fr'?'Question envoyée à l’assistant…':'Sent spot question to Explorer assistant…');
+   return;
+  }
+ }catch{}
+ // Fallback to standalone assistant drawer
+ setDrawerState('assistant',true);
+ handleAssistantQuery(q,state.activeDisaster);
+}
+
+function attachSpotInspect(m){
+ m.on('click',e=>{
+  if(state.drawing)return;
+  const {lat,lng}=e.latlng;
+  const coordText=`${Math.abs(lat).toFixed(4)}°${lat>=0?'N':'S'}, ${Math.abs(lng).toFixed(4)}°${lng>=0?'E':'W'}`;
+  const wrap=document.createElement('div');
+  wrap.className='spot-popup';
+  const title=document.createElement('strong');
+  title.textContent=state.roiName||t('all_canada');
+  const coords=document.createElement('span');
+  coords.textContent=coordText;
+  const btn=document.createElement('button');
+  btn.type='button';
+  btn.className='spot-ask-btn';
+  btn.textContent=t('ask_spot');
+  btn.addEventListener('click',()=>{
+   m.closePopup();
+   askAssistantAboutSpot(lat,lng);
+  });
+  wrap.append(title,coords,btn);
+  L.popup({closeButton:true,maxWidth:230}).setLatLng(e.latlng).setContent(wrap).openOn(m);
+ });
+}
+
+/* ========== SAVE SNAPSHOT PNG (#2) ========== */
+function saveSnapshotPng(){
+ const stage=$('map-stage');
+ const rect=stage.getBoundingClientRect();
+ if(!rect.width||!rect.height){toast('Map is not ready yet.');return;}
+ const headerH=44, footerH=28;
+ const w=Math.min(1400,Math.round(rect.width)), h=Math.round(rect.height*(w/rect.width));
+ const scale=w/rect.width;
+ const canvas=document.createElement('canvas');
+ canvas.width=w;
+ canvas.height=h+headerH+footerH;
+ const ctx=canvas.getContext('2d');
+ ctx.fillStyle='#14171d';
+ ctx.fillRect(0,0,canvas.width,canvas.height);
+
+ // Draw map panes (A & B)
+ const mode=state.mode;
+ const sides=mode==='single'?[state.singlePeriod==='b'?'b':'a']:['a','b'];
+ const divider=rect.left+rect.width*(Number($('swipe').value)||50)/100;
+ for(const side of sides){
+  const area=$('map-'+side);
+  if(!area)continue;
+  const box=area.getBoundingClientRect();
+  let left=Math.max(rect.left,box.left), right=Math.min(rect.right,box.right);
+  const top=Math.max(rect.top,box.top), bottom=Math.min(rect.bottom,box.bottom);
+  if(mode==='swipe'){
+   if(side==='a')right=Math.min(right,divider);
+   else left=Math.max(left,divider);
+  }
+  if(right<=left||bottom<=top)continue;
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect((left-rect.left)*scale, headerH+(top-rect.top)*scale, (right-left)*scale, (bottom-top)*scale);
+  ctx.clip();
+  ctx.fillStyle=getComputedStyle(area).backgroundColor||'#272a2f';
+  ctx.fillRect(0,headerH,w,h);
+  const nodes=[
+   ...area.querySelectorAll('.leaflet-reference-pane canvas'),
+   ...area.querySelectorAll('.leaflet-satellite-pane img.leaflet-tile-loaded'),
+   ...area.querySelectorAll('.leaflet-overlay-pane img.leaflet-image-layer, .leaflet-overlay-pane canvas.leaflet-tile-loaded')
+  ];
+  for(const node of nodes){
+   const tb=node.getBoundingClientRect();
+   if(tb.right<=left||tb.left>=right||tb.bottom<=top||tb.top>=bottom)continue;
+   if(node.tagName==='IMG'&&(!node.complete||!node.naturalWidth))continue;
+   try{
+    ctx.drawImage(node,(tb.left-rect.left)*scale, headerH+(tb.top-rect.top)*scale, tb.width*scale, tb.height*scale);
+   }catch{}
+  }
+  ctx.restore();
+ }
+ if(mode!=='single'){
+  const dx=mode==='swipe'?(divider-rect.left)*scale:w/2;
+  ctx.fillStyle='#f3f6ffcc';
+  ctx.fillRect(dx-1,headerH,2,h);
+ }
+ // Stamp header & footer metadata
+ const titleText=($('heading-scope')?.textContent||'CANADA EXPLORER')+' · '+choiceLabel($('dataset').value);
+ const dateA=$('swipe-date-a')?.textContent||$('date-a').value;
+ const dateB=$('swipe-date-b')?.textContent||$('date-b').value;
+ ctx.fillStyle='#151921';
+ ctx.fillRect(0,0,w,headerH);
+ ctx.fillStyle='#f0f4fa';
+ ctx.font='700 15px "DM Sans", system-ui, sans-serif';
+ ctx.fillText(titleText.slice(0,95),14,27);
+ ctx.fillStyle='#8fc4ff';
+ ctx.font='600 12px "DM Sans", system-ui, sans-serif';
+ const dateSummary=mode==='single'?`${state.singlePeriod==='b'?'B: '+dateB:'A: '+dateA}`:`A: ${dateA}   |   B: ${dateB}`;
+ ctx.textAlign='right';
+ ctx.fillText(dateSummary,w-14,27);
+ ctx.textAlign='left';
+ ctx.fillStyle='#12151b';
+ ctx.fillRect(0,headerH+h,w,footerH);
+ ctx.fillStyle='#9ca7b8';
+ ctx.font='500 11px "DM Sans", system-ui, sans-serif';
+ ctx.fillText('Canada Explorer · Canadian Disasters Monitor · NASA GIBS / Copernicus Sentinel / USGS Landsat',14,headerH+h+18);
+
+ try{
+  canvas.toBlob(blob=>{
+   if(!blob){toast('Could not render snapshot.');return;}
+   const url=URL.createObjectURL(blob);
+   const a=document.createElement('a');
+   a.href=url;
+   a.download=`canada-explorer-${$('date-a').value}_${$('date-b').value}.png`;
+   a.click();
+   setTimeout(()=>URL.revokeObjectURL(url),1200);
+   toast(state.lang==='fr'?'Aperçu PNG enregistré.':'Comparison snapshot (PNG) saved.');
+  },'image/png');
+ }catch{
+  toast('Snapshot export was blocked by cross-origin imagery tiles.');
+ }
+}
+
+/* ========== SHAREABLE LINK (#4) ========== */
+function copyShareableLink(){
+ const params=new URLSearchParams();
+ params.set('layer',$('dataset').value);
+ params.set('a',$('date-a').value);
+ params.set('b',$('date-b').value);
+ params.set('mode',state.mode);
+ if(state.opacity<1)params.set('opacity',String(Math.round(state.opacity*100)));
+ if(state.activeDisaster)params.set('hazard',state.activeDisaster);
+ if(state.roi){
+  params.set('bbox',[state.roi.getWest(),state.roi.getSouth(),state.roi.getEast(),state.roi.getNorth()].map(n=>n.toFixed(4)).join(','));
+  if(state.roiName)params.set('place',state.roiName);
+ }
+ const shareUrl=window.location.origin+window.location.pathname+'?'+params.toString();
+ if(navigator.clipboard?.writeText){
+  navigator.clipboard.writeText(shareUrl).then(()=>{
+   toast(state.lang==='fr'?'Lien de comparaison copié !':'Shareable comparison link copied to clipboard.');
+  }).catch(()=>toast(shareUrl));
+ }else{
+  toast(shareUrl);
+ }
+}
+
 /* ========== INITIALIZATION ========== */
 async function init(){
  if(!window.L){status('The map library could not load. Please refresh.',true);return;}
  maps.a=makeMap('a');maps.b=makeMap('b');
+ attachSpotInspect(maps.a);attachSpotInspect(maps.b);
  L.control.scale({imperial:false,position:'bottomleft'}).addTo(maps.a);
  showCanada();
  createDisasterPins();
@@ -1884,6 +2122,9 @@ async function init(){
   applyManualDates();
  });
  $('export').addEventListener('click',exportRecord);
+ $('snapshot-btn')?.addEventListener('click',saveSnapshotPng);
+ $('copy-link-btn')?.addEventListener('click',copyShareableLink);
+ $('layer-opacity')?.addEventListener('input',e=>applyLayerOpacity(e.target.value));
  $('about').addEventListener('click',()=>$('about-dialog').showModal());
  $('close-about').addEventListener('click',()=>$('about-dialog').close());
 
@@ -1919,10 +2160,28 @@ async function init(){
  updateSwipe();
  updateSwipeBadges();
 
- const urlHazard=new URLSearchParams(window.location.search).get('hazard');
- const initialComparison=urlHazard&&DISASTERS[urlHazard]
-  ? Promise.resolve(selectDisaster(urlHazard))
-  : initializeImagery();
+ const qp=new URLSearchParams(window.location.search);
+ const urlHazard=qp.get('hazard');
+ if(qp.get('opacity')&&$('layer-opacity')){$('layer-opacity').value=qp.get('opacity');applyLayerOpacity(qp.get('opacity'));}
+ let initialComparison;
+ if(qp.get('layer')&&DATASETS[qp.get('layer')]&&qp.get('a')&&qp.get('b')){
+  $('dataset').value=qp.get('layer');
+  $('date-a').value=qp.get('a');
+  $('date-b').value=qp.get('b');
+  if(['swipe','split','single'].includes(qp.get('mode')))updateMode(qp.get('mode'));
+  if(qp.get('bbox')){
+   const parts=qp.get('bbox').split(',').map(Number);
+   if(parts.length===4&&parts.every(Number.isFinite)){
+    selectArea(L.latLngBounds([parts[1],parts[0]],[parts[3],parts[2]]),qp.get('place')||'Shared area',true);
+   }
+  }
+  updateDataset();
+  initialComparison=applyComparison();
+ }else if(urlHazard&&DISASTERS[urlHazard]){
+  initialComparison=Promise.resolve(selectDisaster(urlHazard));
+ }else{
+  initialComparison=initializeImagery();
+ }
 
  const dataResults=await Promise.allSettled([fetch('data/places.json').then(r=>r.json()),fetch('data/canada.geojson').then(r=>r.json()),fetch('data/events.json').then(r=>r.json())]);
  if(dataResults[0].status==='fulfilled')state.places=Array.isArray(dataResults[0].value)?dataResults[0].value:dataResults[0].value.places||[];
@@ -1935,6 +2194,7 @@ async function initializeImagery(){
  dateTargets=currentDateTargets();
  const settings=$('comparison-settings')?.dataset;
  if(!settings)return applyComparison();
+ setupQuickLayers($('dataset'),$('quick-layers'));
  if(settings.targetBefore&&settings.targetAfter){
   dateTargets={a:settings.targetBefore,b:settings.targetAfter};
  }

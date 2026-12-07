@@ -1268,3 +1268,116 @@ body { display: flex; flex-direction: column; height: 100dvh; }
 @media (prefers-reduced-motion: reduce) {
   .loading-spinner { animation: none !important; border-color: var(--accent); opacity: 0.85; }
 }
+
+
+/* ========== 1-CLICK SIDEBAR IMAGERY LAYERS & RECOMMENDED BADGES ========== */
+.sidebar-layer-choices {
+  display: grid;
+  gap: 5px;
+  max-height: 280px;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  padding-right: 2px;
+  margin-bottom: 8px;
+}
+.sidebar-layer-choices .layer-category:not(:first-child) {
+  border-top: 1px solid var(--line);
+  padding-top: 6px;
+}
+.sidebar-layer-choices .layer-category h3 {
+  margin: 2px 2px 4px;
+  color: #9cb4d1;
+  font-size: .64rem;
+  font-weight: 700;
+  letter-spacing: .05em;
+  text-transform: uppercase;
+}
+.sidebar-layer-choices button {
+  display: flex;
+  align-items: center;
+  text-align: left;
+  gap: 8px;
+  min-height: 36px;
+  width: 100%;
+  padding: 5px 6px;
+  border: 1px solid transparent;
+  color: var(--ink);
+  background: #1b1f27;
+  border-radius: 7px;
+  font-size: .74rem;
+  line-height: 1.25;
+  margin-bottom: 3px;
+  transition: background .14s, border-color .14s;
+}
+.sidebar-layer-choices button:hover { background: #252c38; border-color: #3e4a5d; }
+.sidebar-layer-choices button[aria-pressed="true"] {
+  background: #233349;
+  border-color: #5b82b5;
+  box-shadow: inset 2px 0 0 var(--accent);
+}
+.sidebar-layer-choices button > span { min-width: 0; flex: 1; }
+.sidebar-layer-choices small {
+  display: block;
+  margin-top: 1px;
+  font-size: .63rem;
+  color: #aeb8c7;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.rec-badge {
+  display: inline-block;
+  margin-left: 5px;
+  padding: 1px 5px;
+  border-radius: 4px;
+  font-style: normal;
+  font-size: .58rem;
+  font-weight: 700;
+  letter-spacing: .03em;
+  vertical-align: middle;
+  background: #243b55;
+  border: 1px solid #5685bc;
+  color: #cfe6ff;
+}
+
+/* ========== OVERLAY OPACITY SLIDER & STUDY AREA METRICS ========== */
+.opacity-control {
+  margin: 8px 0 6px;
+  padding: 6px 8px;
+  border-radius: 7px;
+  background: #1a1e26;
+  border: 1px solid var(--line);
+}
+.opacity-control label {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: .68rem;
+  color: var(--muted);
+  margin-bottom: 4px;
+}
+.opacity-control strong { color: var(--accent); font-variant-numeric: tabular-nums; }
+.opacity-control input[type="range"] { width: 100%; accent-color: var(--accent); height: 4px; cursor: pointer; }
+.area-metrics {
+  color: #b7d4f5;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+/* ========== CLICK-TO-ASK MAP POPUP ========== */
+.spot-popup { min-width: 170px; line-height: 1.4; }
+.spot-popup strong { display: block; font-size: .76rem; color: #ffffff; margin-bottom: 2px; }
+.spot-popup span { display: block; font-size: .68rem; color: #b5c0d1; font-variant-numeric: tabular-nums; }
+.spot-ask-btn {
+  margin-top: 7px;
+  width: 100%;
+  padding: 5px 8px;
+  border-radius: 6px;
+  background: #263952;
+  border: 1px solid #5278a8;
+  color: #e4f1ff;
+  font-size: .71rem;
+  font-weight: 650;
+  cursor: pointer;
+}
+.spot-ask-btn:hover { background: #314b6d; color: #ffffff; }
