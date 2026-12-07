@@ -5,8 +5,6 @@
   const ownScript = document.currentScript;
   const assetBase = new URL('.', ownScript ? ownScript.src : document.baseURI);
   let dependencyPromise;
-  const decoded = new Map();
-  const previews = new Map();
 
   function fail(message, cause) {
     const error = new Error(message);
@@ -24,7 +22,7 @@
         if (signal) signal.removeEventListener('abort', abort);
         callback(value);
       };
-      const abort = function () { end(reject, signal.reason || fail('The scene request was cancelled.')); };
+      const abort = function () { end(reject, fail('The Sentinel-2 request was cancelled.')); };
       const timer = setTimeout(function () { end(reject, fail(message)); }, milliseconds);
       if (signal) {
         if (signal.aborted) { abort(); return; }
@@ -56,14 +54,8 @@
     if (!global.L) throw fail('The map has not finished loading. Please try again.');
     if (!dependencyPromise) {
       dependencyPromise = (async function () {
-        const preload = document.createElement('link');
-        preload.rel = 'preload';
-        preload.as = 'script';
-        preload.href = new URL('vendor/georaster-layer-for-leaflet-4.1.2.min.js', assetBase).href;
-        document.head.appendChild(preload);
         await loadScript('vendor/georaster-1.6.0.min.js', function () { return typeof global.parseGeoraster === 'function'; });
         await loadScript('vendor/georaster-layer-for-leaflet-4.1.2.min.js', function () { return typeof global.GeoRasterLayer === 'function'; });
-        preload.remove();
       })().catch(function (error) { dependencyPromise = undefined; throw error; });
     }
     return dependencyPromise;
@@ -107,7 +99,14 @@
     return layer;
   }
 
-  async function readEventRaster(url, signal) {
+  async function prepareEvent(observation, options) {
+    options = options || {};
+    const url = new URL(observation.url, global.location.href);
+    if (url.origin !== global.location.origin || !/\/api\/scene-raster\/[a-zA-Z0-9_-]+\/(?:a|b|delta)$/.test(url.pathname)) {
+      throw fail('The event scene returned an unsupported imagery link.');
+    }
+    const timeout = AbortSignal.timeout(35000);
+    const signal = options.signal && AbortSignal.any ? AbortSignal.any([options.signal, timeout]) : timeout;
     const [response] = await Promise.all([
       fetch(url.href, {signal, redirect: 'error'}),
       withTimeout(dependencies(), 20000, 'The high-resolution libraries took too long to load.', signal)
@@ -118,55 +117,10 @@
     if (!raster || raster.numberOfRasters !== 3 || !raster.projection) {
       throw fail('The event image has no usable georeferenced colour data.');
     }
-    return raster;
-  }
-
-  async function preparePreview(observation, bounds, signal) {
-    const url = new URL(observation.preview_url, global.location.href);
-    if (url.origin !== global.location.origin ||
-        !/\/api\/scene-raster\/[a-zA-Z0-9_-]+\/(?:a|b|delta)\.webp$/.test(url.pathname)) {
-      throw fail('The event scene returned an unsupported display image.');
-    }
-    let prepared = previews.get(url.href);
-    if (!prepared) {
-      const image = new Image();
-      image.src = url.href;
-      prepared = withTimeout(image.decode(), 12000, 'The display image took too long to load.').then(() => image);
-      prepared.catch(() => { if (previews.get(url.href) === prepared) previews.delete(url.href); });
-    }
-    previews.delete(url.href);
-    previews.set(url.href, prepared);
-    if (previews.size > 12) previews.delete(previews.keys().next().value);
-    const image = (await withTimeout(prepared, 12000, 'The display image took too long to load.', signal)).cloneNode();
-    await withTimeout(image.decode(), 12000, 'The display image took too long to decode.', signal);
-    const [west, south, east, north] = bounds;
-    return global.L.imageOverlay(image, [[south, west], [north, east]], {
-      className: 'event-raster',
-      attribution: 'Copernicus Sentinel / USGS Landsat · processed event scene'
-    });
-  }
-
-  async function prepareEvent(observation, options = {}) {
-    if (observation.preview_url && options.bounds && typeof Image.prototype.decode === 'function') {
-      try {
-        return await preparePreview(observation, options.bounds, options.signal);
-      } catch (error) {
-        if (options.signal?.aborted) throw error;
-      }
-    }
-    const url = new URL(observation.url, global.location.href);
-    if (url.origin !== global.location.origin || !/\/api\/scene-raster\/[a-zA-Z0-9_-]+\/(?:a|b|delta)$/.test(url.pathname)) {
-      throw fail('The event scene returned an unsupported imagery link.');
-    }
-    const timeout = AbortSignal.timeout(35000);
-    const signal = options.signal && AbortSignal.any ? AbortSignal.any([options.signal, timeout]) : timeout;
-    const raster = decoded.get(url.href) || await readEventRaster(url, signal);
-    decoded.delete(url.href);
-    decoded.set(url.href, raster);
-    if (decoded.size > 4) decoded.delete(decoded.keys().next().value);
     return renderRaster(raster, {className: 'event-raster',
       attribution: 'Copernicus Sentinel / USGS Landsat · processed event scene'});
   }
 
-  global.HighResComparison = Object.freeze({ prepareEvent: prepareEvent });
+  global.HighResComparison = Object.freeze({ prepareEvent: prepareEvent,
+    preload: function () { dependencies().catch(function () {}); } });
 })(window);

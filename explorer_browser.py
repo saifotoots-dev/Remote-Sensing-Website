@@ -5,12 +5,6 @@ import json
 from view_assistant import CAPTURE_QUESTION
 
 
-COMPARE_CAPTURE_QUESTION = (
-    r"\b(?:compar(?:e|ing|ison)|differen(?:ce|ces|t)|changed?|before.{0,16}after|"
-    r"(?:period|scene|image|side) a.{0,24}(?:period|scene|image|side) b)\b"
-)
-
-
 WORKSPACE_SCRIPT = """
 from browser import document, window
 
@@ -94,13 +88,12 @@ from browser import document, window
 
 composer = document.select_one(".composer")
 visual_question = window.RegExp.new(__CAPTURE_PATTERN__, "i")
-compare_question = window.RegExp.new(__COMPARE_PATTERN__, "i")
 
 
 def map_metadata(frame, page, case_map):
     params = window.URLSearchParams.new()
     params.set("id", window.URL.new(frame.src).searchParams.get("comparison") or "")
-    for key in ("area-label", "source-label", "legend-title", "map-date-a", "map-date-b", "map-cloud-a", "map-cloud-b", "status"):
+    for key in ("area-label", "source-label", "legend-title", "map-date-a", "map-date-b", "status"):
         node = page.getElementById(key)
         if node and node.textContent:
             params.set(key, node.textContent[:160])
@@ -130,7 +123,7 @@ def map_metadata(frame, page, case_map):
     return params
 
 
-def map_canvas(frame, page, case_map, params, matched=False):
+def map_canvas(frame, page, case_map, params):
     stage = case_map or page.getElementById("map-stage")
     if not stage:
         return None
@@ -139,10 +132,9 @@ def map_canvas(frame, page, case_map, params, matched=False):
         return None
     mode = params.get("mode")
     sides = ("a",) if mode == "single" else ("a", "b")
-    width = rect.width * (2 if matched else 1)
-    scale = min(800 / width, 500 / rect.height, 1)
+    scale = min(800 / rect.width, 500 / rect.height, 1)
     canvas = page.createElement("canvas")
-    canvas.setAttribute("width", str(max(1, round(width * scale))))
+    canvas.setAttribute("width", str(max(1, round(rect.width * scale))))
     canvas.setAttribute("height", str(max(1, round(rect.height * scale))))
     ctx = canvas.getContext("2d")
     drawn = []
@@ -153,7 +145,7 @@ def map_canvas(frame, page, case_map, params, matched=False):
             continue
         box = area.getBoundingClientRect()
         left, right, top, bottom = max(rect.left, box.left), min(rect.right, box.right), max(rect.top, box.top), min(rect.bottom, box.bottom)
-        if mode == "swipe" and not matched:
+        if mode == "swipe":
             if side == "a":
                 right = min(right, divider)
             else:
@@ -161,8 +153,6 @@ def map_canvas(frame, page, case_map, params, matched=False):
         if right <= left or bottom <= top:
             continue
         ctx.save()
-        if matched and side == "b":
-            ctx.translate(rect.width * scale, 0)
         ctx.beginPath()
         ctx.rect((left - rect.left) * scale, (top - rect.top) * scale, (right - left) * scale, (bottom - top) * scale)
         ctx.clip()
@@ -170,8 +160,8 @@ def map_canvas(frame, page, case_map, params, matched=False):
         ctx.fillRect(0, 0, canvas.width, canvas.height)
         if case_map:
             selector = ".leaflet-overlay-pane img.leaflet-image-layer"
-        elif params.get("layer-" + side) in ("sentinel", "nbr", "dnbr", "ndwi", "sar", "sar-vh-difference", "sar-vv-repeat"):
-            selector = ".leaflet-overlay-pane img.event-raster, .leaflet-overlay-pane canvas.leaflet-tile-loaded"
+        elif params.get("layer-" + side) in ("sentinel", "nbr", "dnbr", "ndwi", "sar"):
+            selector = ".leaflet-overlay-pane canvas.leaflet-tile-loaded"
         else:
             selector = ".leaflet-satellite-pane img.leaflet-tile-loaded"
         # Leaflet panes use z-index and can appear in a different order in the DOM.
@@ -194,8 +184,6 @@ def map_canvas(frame, page, case_map, params, matched=False):
         ctx.restore()
     if drawn:
         params.set("observed", ",".join(drawn))
-        if matched:
-            params.set("capture-layout", "matched")
         return canvas
     return None
 
@@ -239,47 +227,14 @@ def submit_capture(field, params, canvas, jpeg):
     request.timeout = 2500
     request.setRequestHeader("Content-Type", "application/x-www-form-urlencoded;charset=UTF-8")
     request.addEventListener("loadend", finish)
+    composer.setAttribute("data-capture-pending", "")
     try:
         request.send(upload.toString())
     except Exception:
-        finish()
-
-
-def current_map():
-    wrapper = window.parent.document.getElementById("map-view").contentDocument
-    frame = wrapper.querySelector("iframe.satellite")
-    page = frame.contentDocument
-    return frame, page, page.querySelector(".folium-map")
-
-
-def capture_when_ready(field, question, retries=4):
-    try:
-        frame, page, case_map = current_map()
-        params = map_metadata(frame, page, case_map)
-        field.value = params.toString()
-        mode = params.get("mode")
-        matched = mode == "swipe" and compare_question.test(question)
-        canvas = map_canvas(frame, page, case_map, params, matched)
-        require_both = mode == "split" or matched or (mode == "swipe" and 0 < int(params.get("swipe") or 50) < 100)
-        if retries and (not canvas or (require_both and params.get("observed") != "a,b")):
-            window.setTimeout(lambda: capture_when_ready(field, question, retries - 1), 200)
-            return
-        if canvas:
-            jpeg = encode_map(canvas, 84_000)
-            if jpeg:
-                if composer.method.lower() == "post":
-                    params.set("jpeg", jpeg)
-                    field.value = params.toString()
-                    composer.submit()
-                else:
-                    submit_capture(field, params, canvas, jpeg)
-                return
-    except Exception as error:
-        if retries:
-            window.setTimeout(lambda: capture_when_ready(field, question, retries - 1), 200)
-            return
-        window.console.debug("Map capture unavailable: " + str(error))
-    composer.submit()
+        composer.removeAttribute("data-capture-pending")
+        raise
+    document["question"].readOnly = True
+    document.select_one(".send-question").disabled = True
 
 
 def read_view(event):
@@ -288,27 +243,35 @@ def read_view(event):
         return
     field = document["viewer"]
     field.value = ""
-    question = document["question"]
-    if field.getAttribute("data-vision") == "yes" and visual_question.test(question.value):
-        event.preventDefault()
-        composer.setAttribute("data-capture-pending", "")
-        question.readOnly = True
-        document.select_one(".send-question").disabled = True
-        capture_when_ready(field, question.value)
-        return
     try:
-        frame, page, case_map = current_map()
-        field.value = map_metadata(frame, page, case_map).toString()
+        wrapper = window.parent.document.getElementById("map-view").contentDocument
+        frame = wrapper.querySelector("iframe.satellite")
+        page = frame.contentDocument
+        case_map = page.querySelector(".folium-map")
+        params = map_metadata(frame, page, case_map)
+        field.value = params.toString()
+        if field.getAttribute("data-vision") != "yes" or not visual_question.test(document["question"].value):
+            return
+        canvas = map_canvas(frame, page, case_map, params)
+        if not canvas:
+            return
+        jpeg = encode_map(canvas, 84_000)
+        if not jpeg:
+            return
+        if composer.method.lower() == "post":
+            params.set("jpeg", jpeg)
+            field.value = params.toString()
+        else:
+            submit_capture(field, params, canvas, jpeg)
+            event.preventDefault()
     except Exception as error:
-        window.console.debug("Map context unavailable: " + str(error))
+        window.console.debug("Map capture unavailable: " + str(error))
 
 
 composer.bind("submit", read_view)
 
 
 def ask_about_view(event):
-    if composer.hasAttribute("data-capture-pending"):
-        return
     document["question"].value = event.currentTarget.getAttribute("data-view-prompt")
     composer.requestSubmit()
 
@@ -316,9 +279,7 @@ def ask_about_view(event):
 for button in document.select("[data-view-prompt]"):
     button.bind("click", ask_about_view)
 document["view-prompts"].hidden = False
-""".strip().replace("__CAPTURE_PATTERN__", json.dumps(CAPTURE_QUESTION)).replace(
-    "__COMPARE_PATTERN__", json.dumps(COMPARE_CAPTURE_QUESTION),
-)
+""".strip().replace("__CAPTURE_PATTERN__", json.dumps(CAPTURE_QUESTION))
 
 
 def python_bridge(script):

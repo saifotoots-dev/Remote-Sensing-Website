@@ -42,15 +42,9 @@ EVENTS = (
         (
             source("Parks Canada wildfire timeline",
                    "https://parks.canada.ca/pn-np/ab/jasper/visit/feu-alert-fire/feudeforet-jasper-wildfire/chronologie-timeline"),
-            source("Parks Canada recovery framework",
-                   "https://www.parks.canada.ca/pn-np/ab/jasper/gestion-management/serviceimmobilier-realty/retablissement-recovery/cadre-framework"),
             source("July 20 Sentinel-2 acquisition", STAC_ITEMS + JASPER_SCENES["a"]),
             source("August 19 Sentinel-2 acquisition", STAC_ITEMS + JASPER_SCENES["b"]),
         ),
-        history="Parks Canada reports that the Jasper Wildfire Complex perimeter covered about 32,700 hectares "
-                "(327 square kilometres) when the fire was classified as under control on September 7, 2024. "
-                "Parks Canada reported the first fires on July 22, 2024, and the fire reached the Jasper townsite on July 24. "
-                "About 70% of Jasper town structures were saved, including critical infrastructure.",
     ),
     Event(
         "2023 McDougall Creek wildfire", r"\bmcdougall(?: creek)?\b",
@@ -61,14 +55,8 @@ EVENTS = (
         (
             source("BC Wildfire Service event summary",
                    "https://blog.gov.bc.ca/bcwildfire/case-study-explores-why-some-homes-are-more-likely-to-survive-a-wildland-urban-fire/"),
-            source("BC disaster risk assessment · McDougall Creek impacts",
-                   "https://nrs.objectstore.gov.bc.ca/xedyjn/Projects/2025/dcrra/DCRRA_ch2_hazards_oct_2025.pdf#page=102"),
             source("McDougall Creek case study", "case-studies/index.html"),
         ),
-        history="British Columbia’s provincial risk assessment puts the McDougall Creek fire at 13,970 hectares "
-                "(about 140 square kilometres) and reports that nearly 200 homes were damaged or destroyed. "
-                "Residents were evacuated from West Kelowna and neighbouring Westbank First Nation communities. "
-                "The BC Wildfire Service first reported the fire on August 15, 2023.",
     ),
     Event(
         "2021 Lower Fraser flood", r"\b(?:lower fraser|fraser valley)\b.*\b(?:flood|atmospheric river)|\b(?:flood|atmospheric river)\b.*\b(?:lower fraser|fraser valley)\b",
@@ -108,10 +96,7 @@ EVENTS = (
         "Abbotsford documented flooding on Sumas Prairie on November 16, 2021. "
         "Floodwaters from the Nooksack River inundated the prairie, and the city issued evacuation orders. The Flood list also includes the December 2025 event.",
         (source("City of Abbotsford · November 16 flood bulletin",
-                "https://www.abbotsford.ca/city-hall/news-media/emergency-update-residents-who-remain-sumas-prairie-must-evacuate-immediately"),
-         source("City of Abbotsford flood recovery summary", "https://www.abbotsford.ca/floodresponse")),
-        history="The Nooksack River overflowed and breached its dike after heavy rain, sending floodwater across the border into the low-lying Sumas Prairie. "
-                "The City of Abbotsford ordered residents of Sumas Prairie to evacuate on November 16, 2021.",
+                "https://www.abbotsford.ca/city-hall/news-media/emergency-update-residents-who-remain-sumas-prairie-must-evacuate-immediately"),),
     ),
     Event(
         "2025 Sumas Prairie flood", r"\b(?:sumas prairie|abbotsford)\b",
@@ -126,8 +111,7 @@ EVENTS = (
         "2012 Haida Gwaii earthquake", r"\bhaida gwaii\b",
         "Haida Gwaii, British Columbia", 52.6, -132.3,
         "2012-10-27", "2012-10-20", "2012-11-03", "terra", 10,
-        "Earthquakes Canada recorded a magnitude 7.7 earthquake at a depth of 20 kilometres on October 27, 2012, local time. "
-        "People felt the shaking across much of north-central British Columbia, and a tsunami warning was issued for coastal areas.",
+        "Earthquakes Canada dates the earthquake to October 27 local time. The map shows the coastal setting around the epicentre.",
         (source("Earthquakes Canada · Haida Gwaii earthquake",
                 "https://earthquakescanada.nrcan.gc.ca/recent/2012/20121028.0304/index-en.php"),),
     ),
@@ -335,10 +319,6 @@ def dataset_requested(query):
         return "nbr"
     if re.search(r"\bndwi\b|water index", query):
         return "ndwi"
-    if re.search(r"\bpre[ -]?event vv\b|\bvv repeat\b", query):
-        return "sar-vv-repeat"
-    if re.search(r"\bvh (?:backscatter )?(?:difference|change)\b", query):
-        return "sar-vh-difference"
     if re.search(r"\bsar\b|radar|sentinel[ -]?1\b|backscatter", query):
         return "sar"
     if re.search(r"\bndsi\b|snow (?:& ice )?cover|snow index", query):
@@ -484,9 +464,8 @@ def plan_comparison(question, history=(), inferred=None, previous=None, resolved
                 if key in previous.get("locked_dates", ()) and day.isoformat() == previous[key] and key not in additions["locked_dates"]:
                     additions["locked_dates"].append(key)
         if same_place and before.isoformat() == previous["before"] and after.isoformat() == previous["after"] and dataset == previous["dataset"]:
-            for field in ("cloud_note", "cloud", "dates_verified", "timing_note", "imagery_targets"):
-                if field in previous:
-                    additions[field] = previous[field]
+            if previous.get("cloud_note"):
+                additions["cloud_note"] = previous["cloud_note"]
     default_jasper_dates = event is EVENTS[0] and before.isoformat() == event.before and after.isoformat() == event.after
     previous_jasper_dates = same_place and previous.get("scenes") and (
         before.isoformat() == previous["before"] and after.isoformat() == previous["after"]

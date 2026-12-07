@@ -8,7 +8,7 @@ from secrets import token_urlsafe
 from threading import Lock
 from time import monotonic
 
-from imagery_catalog import IMAGERY, RADAR_DIFFERENCE_POLARIZATIONS, SCENE_LAYERS
+from imagery_catalog import IMAGERY, SCENE_LAYERS
 
 
 @dataclass(frozen=True)
@@ -34,10 +34,9 @@ class SceneRequest:
             raise ValueError("The automatic dates option must be 0 or 1.")
         auto_dates = auto == "1"
         periods = ("a",) if mode == "single" else ("a", "b")
-        inputs = ("a", "b") if layer in RADAR_DIFFERENCE_POLARIZATIONS else periods
         dates = []
         today = datetime.now(timezone.utc).date()
-        for period in inputs:
+        for period in periods:
             raw = parameters.get(period, "")
             try:
                 day = date.fromisoformat(raw)
@@ -63,14 +62,7 @@ class SceneRequest:
             raise ValueError("Select a study area up to 75 km wide and 75 km tall.")
         raw_event = parameters.get("event", "")
         event = date.fromisoformat(raw_event) if raw_event else None
-        if layer == "sar-vv-repeat":
-            if event is None:
-                raise ValueError("Open a dated event to find two pre-event VV acquisitions.")
-            if not auto_dates and not dates[0] < dates[1] < event:
-                raise ValueError("Choose two dates in order before the event for the VV repeat.")
-        elif event and len(dates) == 2 and not min(dates) < event <= max(dates) and not (
-            auto_dates and layer == "sar-vh-difference"
-        ):
+        if event and len(dates) == 2 and not min(dates) < event <= max(dates):
             event = None
         polarization = parameters.get("polarization") or None
         if polarization and (layer != "sar" or polarization not in ("vv", "vh")):

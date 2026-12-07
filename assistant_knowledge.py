@@ -110,13 +110,12 @@ SCENE_HELP = (
     "Cloud masking and shared scene coverage affect where index results are valid."
 )
 HAZARD_LAYER_GUIDE = (
-    (r"tornado", "Use High-Res Optical to check whether a narrow strip of trees changed from A to B. Compare any strip you find with the documented storm track. Logging can leave a similar mark."),
-    (r"landslide", "In High-Res Optical, look for fresh bare ground running downhill from an upper slope. If clouds hide the slope, try the radar difference layer. Steep terrain can also leave dark radar shadows."),
-    (r"snowmelt|snow melt|ice cover", "Use Snow & Ice Cover to see where the snow line retreated between dates. To check for water spreading below it, use Water Index or Cloud-Penetrating Radar."),
-    (r"burn severity|burn scar|dnbr|burn recovery", "Use Burn Severity and turn on Show dNBR in Period B to highlight where vegetation changed most after the fire. For recovery, compare the same month in different years with Vegetation & Burn Recovery."),
-    (r"wild ?fire|\bfire\b|hotspot|thermal anomal", "Use Burn Severity to check where vegetation changed after the fire. Use Active Fire Hotspots to check where the satellite detected heat on each date. High-Res Optical can help you follow the edges of a possible burn scar."),
-    (r"flood|inundat|open water", "Use Water Index to look for new blue patches beyond the usual riverbanks and lake shores. If clouds hide the ground, switch to Cloud-Penetrating Radar and compare the new dark areas with the baseline."),
-    (r"earthquake|\bquake\b", "Use VH Backscatter Difference to look for slope changes after the quake, then use Pre-event VV Repeat Difference to see where the ground already looked variable. Use High-Res Optical on a clear date to check whether any changed slopes show fresh bare ground."),
+    (r"tornado", "Start with High-Res Optical – True Colour (Sentinel-2). Look for a narrow, coherent canopy-change track in comparable scenes. Nearby harvest or storm damage can look similar."),
+    (r"landslide", "Start with High-Res Optical – True Colour (Sentinel-2), or compare Sentinel-1 SAR when cloud obscures the terrain. Shadows and steep slopes can also change radar returns."),
+    (r"snowmelt|snow|ice cover", "Use Snow & Ice Cover – NDSI (MODIS Terra) to compare the timing and extent of snow retreat. Use Sentinel-1 SAR or NDWI to examine related flooding locally."),
+    (r"burn severity|burn scar|dnbr|burn recovery", "Use Burn Severity – NBR / dNBR (Sentinel-2 / Landsat) for pre/post spectral change. Use monthly NDVI in the same month across years to track recovery."),
+    (r"wild ?fire|hotspot|thermal anomal", "Start with False Colour 7-2-1 for regional smoke and surface context and Active Fire Hotspots for dated thermal detections. Use NBR / dNBR to assess the change in the burn area."),
+    (r"flood|inundat|open water", "Use Water Index – NDWI (Sentinel-2 / Landsat) in clear optical scenes or Cloud-Penetrating Radar – SAR (Sentinel-1) under cloud. Compare with pre-event water, and treat shadow and wet ground as possible confounders."),
 )
 LAYER_QUESTION = re.compile(
     r"^(?:which|what|how|why|when|is|can|should|explain)\b.*"

@@ -1,31 +1,23 @@
 """Windowed, cloud-masked event imagery and spectral indices from public STAC scenes."""
 
 from concurrent.futures import ThreadPoolExecutor
-from collections import OrderedDict
 from dataclasses import dataclass, replace
-from datetime import date, datetime, timedelta, timezone
+from datetime import date, timedelta
 from functools import lru_cache
 import json
 from math import cos, isfinite, radians
-from threading import Lock
 from urllib.parse import quote, urlencode, urlsplit
 from urllib.request import Request, urlopen
 
-from imagery_catalog import IMAGERY, RADAR_DIFFERENCE_POLARIZATIONS, RADAR_LAYERS, SCENE_LAYERS
+from imagery_catalog import IMAGERY, SCENE_LAYERS
 
 EARTH_SEARCH = "https://earth-search.aws.element84.com/v1"
 PLANETARY_COMPUTER = "https://planetarycomputer.microsoft.com/api/stac/v1"
 SAS_SERVICE = "https://planetarycomputer.microsoft.com/api/sas/v1"
-_AZURE_SIGNERS = {host: Lock() for host in (
-    "landsateuwest.blob.core.windows.net", "sentinel1euwestrtc.blob.core.windows.net",
-    "sentinel1rtc.blob.core.windows.net",
-)}
-_AZURE_TOKENS = {host: OrderedDict() for host in _AZURE_SIGNERS}
 MAX_EDGE_PIXELS = 1350
 MAX_AOI_METRES = 75_000
 LOOK_AROUND = timedelta(days=7)
 AUTO_WINDOWS = {"sentinel": 14, "nbr": 20, "ndwi": 14, "sar": 21}
-RADAR_AUTO_WINDOW = 21
 EXPANDED_OPTICAL_WINDOW = 42
 PRE_EVENT_LOOKBACK = timedelta(weeks=8)
 CLOUD_TARGET = .10
@@ -36,7 +28,6 @@ NBR_RAMP = ((-1, "#80495b"), (-.25, "#b46b59"), (0, "#d8b779"), (.35, "#aaba77")
 NDWI_RAMP = ((-1, "#95744f"), (0, "#ddd8bb"), (.2, "#87bcca"), (.5, "#4189b8"), (1, "#174b85"))
 DNBR_CLASSES = ((-.10, "#6396b4"), (.10, "#f7ebbd"), (.27, "#edbd64"), (.44, "#dc8743"), (.66, "#bf5334"), (2.01, "#972c29"))
 SAR_RAMP = ((-30, "#202020"), (0, "#e8e8e8"))
-RADAR_DIFFERENCE_RAMP = ((-7, "#356da8"), (0, "#f1eee4"), (7, "#b23a48"))
 
 
 class SceneUnavailable(RuntimeError):
@@ -89,8 +80,8 @@ def _stac_items(catalogue, collection, bounds, start, end):
 
 
 def _asset_keys(product, collection, *, polarization="vv"):
-    if product in RADAR_LAYERS:
-        return (RADAR_DIFFERENCE_POLARIZATIONS.get(product, polarization),)
+    if product == "sar":
+        return (polarization,)
     if product == "sentinel":
         return ("visual",)
     bands = SPECTRAL[product]
@@ -128,12 +119,12 @@ def _candidates(product, catalogue, collection, bounds, target, start, end, auto
         if not isinstance(cloud, (int, float)) or not 0 <= cloud <= 100:
             cloud = None
         cloud_penalty = 0
-        if product not in RADAR_LAYERS:
+        if product != "sar":
             cloud_penalty = (cloud if cloud is not None else 30)/(7 if auto_dates else 20)
         priority = abs((day - target).days) + cloud_penalty + 30*(1-footprint_fit)
         candidates.append(Candidate(item, collection, catalogue, acquired, day, cloud, priority))
     ranked = sorted(candidates, key=lambda candidate: candidate.priority)
-    if product in RADAR_LAYERS or len(ranked) <= limit or limit == 4:
+    if len(ranked) <= limit or limit == 4:
         return ranked[:limit]
     # Keep nearby scenes in the shortlist and check a few apparently clear scenes farther out.
     nearby = ranked[:limit//2]
@@ -144,7 +135,7 @@ def _candidates(product, catalogue, collection, bounds, target, start, end, auto
 
 
 def _window(target, dates, anchor, product, auto_dates, days=None):
-    span = timedelta(days=days or AUTO_WINDOWS.get(product, RADAR_AUTO_WINDOW)) if auto_dates else LOOK_AROUND
+    span = timedelta(days=days or AUTO_WINDOWS[product]) if auto_dates else LOOK_AROUND
     start = max(IMAGERY[product].first_day, target-span)
     end = min(date.today(), target+span)
     if anchor:
@@ -165,7 +156,7 @@ def _window(target, dates, anchor, product, auto_dates, days=None):
 
 
 def _providers(product):
-    default = (PLANETARY_COMPUTER, "sentinel-1-rtc") if product in RADAR_LAYERS else (EARTH_SEARCH, "sentinel-2-l2a")
+    default = (PLANETARY_COMPUTER, "sentinel-1-rtc") if product == "sar" else (EARTH_SEARCH, "sentinel-2-l2a")
     yield default
     if product in SPECTRAL:
         yield PLANETARY_COMPUTER, "landsat-c2-l2"
@@ -179,11 +170,11 @@ def _candidate_groups(provider, product, dates, bounds, anchor, auto_dates, *, d
         return list(pool.map(lookup, dates))
 
 
-def _select_candidates(product, dates, bounds, anchor, auto_dates, *, limit=4):
+def _select_candidates(product, dates, bounds, anchor, auto_dates):
     had_response = False
     for provider in _providers(product):
         try:
-            groups = _candidate_groups(provider, product, dates, bounds, anchor, auto_dates, limit=limit)
+            groups = _candidate_groups(provider, product, dates, bounds, anchor, auto_dates)
         except (OSError, ValueError):
             continue
         had_response = True
@@ -226,47 +217,6 @@ def _choose_pairs(groups, product, prefer_clear=False):
     return [(items, polarizations) for _, items, polarizations in sorted(pairs, key=lambda x: x[0])[:5]]
 
 
-def _radar_difference_targets(product, requested, anchor, bounds, auto_dates):
-    if product == "sar-vv-repeat":
-        if not anchor:
-            raise ValueError("Open a dated event to find two pre-event VV acquisitions.")
-        if not auto_dates and not requested[0] < requested[1] < anchor:
-            raise ValueError("Choose two dates in order before the event for the VV repeat.")
-    if not auto_dates or not anchor:
-        return requested
-
-    # Prefer the ascending Sentinel-1A repeat passes used in the saved Hubbard case study.
-    west, south, east, north = bounds
-    hubbard = anchor == date(2025, 12, 6) and west <= -139.785 <= east and south <= 60.55 <= north
-    if hubbard:
-        offsets = (-20, -8) if product == "sar-vv-repeat" else (-8, 4)
-    elif product == "sar-vv-repeat":
-        offsets = (-24, -12)
-    else:
-        before, after = sorted(requested)
-        targets = (min(before, anchor - timedelta(days=1)), max(after, anchor))
-        return targets if requested[0] < requested[1] else targets[::-1]
-    return tuple(anchor + timedelta(days=days) for days in offsets)
-
-
-def _matched_radar_pairs(groups):
-    pairs = []
-    for a in groups[0]:
-        for b in groups[1]:
-            if not a.orbit or a.orbit[1] not in ("ascending", "descending") or a.orbit != b.orbit:
-                continue
-            info_a, info_b = (item.item["properties"] for item in (a, b))
-            if info_a.get("sar:instrument_mode") != info_b.get("sar:instrument_mode"):
-                continue
-            # Prefer the same platform and corresponding frame where contiguous swaths overlap.
-            same_platform = info_a.get("platform") == info_b.get("platform")
-            seconds_a, seconds_b = ((int(item.acquired[11:13]) * 60 + int(item.acquired[14:16])) * 60
-                                    + int(item.acquired[17:19]) for item in (a, b))
-            frame_penalty = min(abs(seconds_a - seconds_b), 86400 - abs(seconds_a - seconds_b)) / 60
-            pairs.append((a.priority + b.priority + frame_penalty + (0 if same_platform else 10), a, b))
-    return [(a, b) for _, a, b in sorted(pairs, key=lambda pair: pair[0])[:6]]
-
-
 def _validated_bounds(bounds):
     try:
         west, south, east, north = tuple(float(v) for v in bounds)
@@ -293,68 +243,38 @@ def _download_url(href):
         raise SceneUnavailable("The scene has no supported raster asset.")
     if uri.hostname == "sentinel-cogs.s3.us-west-2.amazonaws.com" and uri.path.startswith("/sentinel-s2-l2a-cogs/"):
         return href
-    if uri.hostname not in _AZURE_SIGNERS:
+    if uri.hostname not in {"landsateuwest.blob.core.windows.net", "sentinel1euwestrtc.blob.core.windows.net",
+                            "sentinel1rtc.blob.core.windows.net"}:
         raise SceneUnavailable("The scene has no supported public raster provider.")
-    # Planetary Computer issues a read token for the entire Azure container.
-    # Reuse it across bands, acquisitions and layer switches until near expiry.
-    account = uri.hostname.split(".")[0]
-    container = uri.path.split("/", 2)[1]
-    with _AZURE_SIGNERS[uri.hostname]:
-        tokens = _AZURE_TOKENS[uri.hostname]
-        token, expires = tokens.get(container, (None, None))
-        now = datetime.now(timezone.utc)
-        if expires is None or expires < now + (timedelta(minutes=1) if token else timedelta()):
-            try:
-                response = _json(f"{SAS_SERVICE}/token/{account}/{quote(container, safe='')}")
-                token = response["token"]
-                expires = datetime.fromisoformat(response["msft:expiry"].replace("Z", "+00:00"))
-                if not isinstance(token, str) or not token or expires.tzinfo is None or expires <= now:
-                    raise ValueError("Invalid token response")
-            except (OSError, AttributeError, KeyError, TypeError, ValueError):
-                token, expires = None, now + timedelta(seconds=30)
-            tokens[container] = token, expires
-            if len(tokens) > 8:
-                tokens.popitem(last=False)
-        tokens.move_to_end(container)
-    if token:
-        return uri._replace(query="&".join(part for part in (uri.query, token) if part)).geturl()
+    # Azure's public SAS helper returns a short-lived URL for the catalogued blob.
     signed = _json(SAS_SERVICE + "/sign?" + urlencode({"href": href})).get("href", "")
     parsed = urlsplit(signed)
-    if (parsed.scheme, parsed.netloc, parsed.path) != (uri.scheme, uri.netloc, uri.path):
+    if (parsed.scheme, parsed.hostname, parsed.path) != (uri.scheme, uri.hostname, uri.path):
         raise SceneUnavailable("The public raster access token could not be issued.")
     return signed
 
 
 def _asset_data(item, key, grid, *, bands=(1,), categorical=False):
-    asset = item["assets"][key]
-    stats = next(iter(asset.get("raster:bands", ())), {})
-    pixels = _read_asset_window(asset["href"], grid, bands, categorical, stats.get("nodata", 0))
-    return pixels, stats
-
-
-@lru_cache(maxsize=20)
-def _read_asset_window(href, grid, bands, categorical, nodata):
     import rasterio
     from rasterio.enums import Resampling
     from rasterio.transform import from_bounds
     from rasterio.vrt import WarpedVRT
 
-    url = _download_url(href)
+    asset = item["assets"][key]
+    url = _download_url(asset["href"])
+    stats = next(iter(asset.get("raster:bands", ())), {})
     def read_window(dataset):
         settings = dict(crs="EPSG:4326", width=grid.width, height=grid.height, nodata=0,
                         transform=from_bounds(*grid.bounds, grid.width, grid.height),
                         resampling=Resampling.nearest if categorical else Resampling.bilinear)
         if dataset.nodata is None:
-            settings["src_nodata"] = nodata
+            settings["src_nodata"] = stats.get("nodata", 0)
         with WarpedVRT(dataset, **settings) as warped:
-            pixels = warped.read(bands)
-            pixels.setflags(write=False)
-            return pixels
+            return warped.read(bands), stats
 
     # Read only the area of interest. Use an on-file overview when it is finer than the output grid.
     with rasterio.Env(GDAL_DISABLE_READDIR_ON_OPEN="EMPTY_DIR", GDAL_HTTP_CONNECTTIMEOUT="6",
-                      GDAL_HTTP_TIMEOUT="12", GDAL_HTTP_MAX_RETRY="1", GDAL_HTTP_RETRY_DELAY="1",
-                      GDAL_INGESTED_BYTES_AT_OPEN="65536",
+                      GDAL_HTTP_TIMEOUT="12", GDAL_HTTP_MAX_RETRY="1", GDAL_INGESTED_BYTES_AT_OPEN="65536",
                       CPL_VSIL_CURL_ALLOWED_EXTENSIONS=".tif,.TIF,.tiff"):
         with rasterio.open(url) as dataset:
             if dataset.crs and dataset.crs.is_projected:
@@ -436,17 +356,13 @@ def _auto_optical_groups(product, dates, bounds, size, anchor, errors):
             except (OSError, ValueError):
                 continue
             had_response = True
-            groups = [sorted(group, key=lambda candidate: candidate.priority) for group in groups]
-            # Try nearby scenes in parallel first. Once both panes have clear imagery,
-            # their lower-ranked alternatives are only needed if rendering fails.
-            for batch in ([group[:2] for group in groups], [group[2:] for group in groups]):
-                screened = _screen_clouds(batch, grid, errors, product, checked)
-                for seen, group in zip(previous, screened, strict=True):
-                    seen.update({candidate.item["id"]: candidate for candidate in group})
-                low_cloud = [[candidate for candidate in seen.values() if _cloud_cost(candidate) <= CLOUD_TARGET + 1e-9]
-                             for seen in previous]
-                if all(low_cloud):
-                    yield low_cloud
+            screened = _screen_clouds(groups, grid, errors, product, checked)
+            for seen, group in zip(previous, screened, strict=True):
+                seen.update({candidate.item["id"]: candidate for candidate in group})
+            low_cloud = [[candidate for candidate in seen.values() if _cloud_cost(candidate) <= CLOUD_TARGET + 1e-9]
+                         for seen in previous]
+            if all(low_cloud):
+                yield low_cloud
         if all(previous):
             fallback.append([list(seen.values()) for seen in previous])
     if not had_response:
@@ -502,27 +418,22 @@ def _delta(a, b):
     return result
 
 
-def _radar_db(candidate, polarization, grid):
-    import numpy as np
-    values, attrs = _asset_data(candidate.item, polarization, grid)
-    power = values[0].astype(np.float32)
-    db = np.full(power.shape, np.nan, dtype=np.float32)
-    unit = str(attrs.get("unit", "")).lower()
-    if unit in {"db", "decibel", "decibels"}:
-        valid = np.isfinite(power) & (power != attrs.get("nodata", 0))
-        db[valid] = power[valid]
-    else:
-        np.log10(power, out=db, where=(power > 0) & np.isfinite(power))
-        db *= 10
-    return db
-
-
 def _raster(candidate, product, grid, polarization, band_workers):
+    import numpy as np
     if product == "sentinel":
         values, _ = _asset_data(candidate.item, "visual", grid, bands=(1, 2, 3))
         return values, None
     if product == "sar":
-        return _ramp(_radar_db(candidate, polarization, grid), SAR_RAMP), None
+        values, attrs = _asset_data(candidate.item, polarization, grid)
+        power = values[0].astype(np.float32)
+        db = np.full(power.shape, np.nan, dtype=np.float32)
+        unit = str(attrs.get("unit", "")).lower()
+        if unit in {"db", "decibel", "decibels"}:
+            db[power != attrs.get("nodata", 0)] = power[power != attrs.get("nodata", 0)]
+        else:
+            np.log10(power, out=db, where=(power > 0) & np.isfinite(power))
+            db *= 10
+        return _ramp(db, SAR_RAMP), None
     left, right, _ = _asset_keys(product, candidate.collection)
     clear = _usable_mask(_read_quality_band(candidate, grid), candidate, product)
     if clear.mean() < MIN_COVERAGE:
@@ -567,63 +478,13 @@ def _metadata(candidate, grid, native_m, polarization):
     return metadata
 
 
-def _render_radar_difference(layer, dates, bounds, size, anchor, periods, auto_dates, errors):
-    import numpy as np
-
-    polarization = RADAR_DIFFERENCE_POLARIZATIONS[layer]
-    targets = _radar_difference_targets(layer, dates, anchor, bounds, auto_dates)
-    provider = next(_providers(layer))
-    grid = _grid(bounds, size, 10)
-    rendered = {}
-    for days in ((8, 28) if auto_dates else (None,)):
-        try:
-            groups = _candidate_groups(provider, layer, targets, bounds, anchor, auto_dates, days=days, limit=12)
-        except (OSError, ValueError):
-            continue
-        with ThreadPoolExecutor(max_workers=2) as pool:
-            def prepare(candidate):
-                key = candidate.item["id"]
-                if key not in rendered:
-                    try:
-                        rendered[key] = _radar_db(candidate, polarization, grid)
-                    except errors:
-                        rendered[key] = None
-                return rendered[key]
-
-            for baseline, comparison in _matched_radar_pairs(groups):
-                if baseline.day == comparison.day or (layer == "sar-vv-repeat" and not baseline.day < comparison.day < anchor):
-                    continue
-                values_a, values_b = pool.map(prepare, (baseline, comparison))
-                if values_a is None or values_b is None:
-                    continue
-                change = values_b - values_a
-                overlap = float(np.isfinite(change).mean())
-                if overlap < MIN_COVERAGE:
-                    continue
-                reference = {**_metadata(baseline, grid, 10, polarization), "product": "sar"}
-                difference = {**_metadata(comparison, grid, 10, polarization), "product": layer,
-                              "baseline_date": reference["date"], "baseline_id": reference["id"],
-                              "baseline_source": reference["source"], "comparison_date": comparison.day.isoformat(),
-                              "overlap_percent": round(100 * overlap, 1)}
-                change_image = _geotiff(_ramp(change, RADAR_DIFFERENCE_RAMP), grid)
-                if periods == ("a", "b"):
-                    records = {"a": reference, "b": difference}
-                    images = {"a": _geotiff(_ramp(values_a, SAR_RAMP), grid), "b": change_image}
-                else:
-                    records = {periods[0]: difference}
-                    images = {periods[0]: change_image}
-                return {"layer": layer, "bounds": list(bounds), "periods": records, "same_orbit": True}, images
-    raise SceneUnavailable("No overlapping acquisitions on a matching radar track were found.")
-
-
 def render_scenes(layer, dates, bounds, *, event_date=None, periods=("a", "b"), polarization=None, auto_dates=False):
     """Return (manifest, RGB GeoTIFF bytes by period) for a bounded event request."""
     if layer not in SCENE_LAYERS or tuple(periods) not in (("a",), ("b",), ("a", "b")):
         raise ValueError("Choose a supported event layer and comparison mode.")
     if polarization not in (None, "vv", "vh") or (polarization and layer != "sar"):
         raise ValueError("Choose VV or VH for a radar layer.")
-    difference = layer in RADAR_DIFFERENCE_POLARIZATIONS
-    if not isinstance(dates, (list, tuple)) or len(dates) != (2 if difference else len(periods)):
+    if not isinstance(dates, (list, tuple)) or len(dates) != len(periods):
         raise ValueError("Choose one requested date for each map period.")
     try:
         target_dates = tuple(date.fromisoformat(day) for day in dates)
@@ -640,8 +501,6 @@ def render_scenes(layer, dates, bounds, *, event_date=None, periods=("a", "b"), 
         raise SceneUnavailable("Event imagery requires Rasterio and NumPy. Install the notebook dependencies and relaunch.") from error
 
     errors = (OSError, ValueError, SceneUnavailable, rasterio.errors.RasterioError)
-    if difference:
-        return _render_radar_difference(layer, target_dates, bounds, size, anchor, tuple(periods), auto_dates, errors)
     prefer_clear = auto_dates and layer != "sar"
     options = (_auto_optical_groups(layer, target_dates, bounds, size, anchor, errors) if prefer_clear
                else _select_candidates(layer, target_dates, bounds, anchor, auto_dates))

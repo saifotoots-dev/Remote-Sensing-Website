@@ -1,12 +1,11 @@
 """Choose nearby observation dates using the NASA daytime cloud product for the displayed sensor."""
-from concurrent.futures import FIRST_COMPLETED, ThreadPoolExecutor, wait
+from concurrent.futures import ThreadPoolExecutor, wait
 from datetime import date, datetime, timedelta, timezone
 from functools import lru_cache
 from io import BytesIO
 import json
 import math
 from pathlib import Path
-from threading import RLock
 from time import monotonic
 from urllib.parse import urlencode
 from urllib.request import urlopen
@@ -22,8 +21,6 @@ SENSORS = {"terra": "MODIS_Terra_Cloud_Fraction_Day", "falsecolor": "MODIS_Terra
            "aqua": "MODIS_Aqua_Cloud_Fraction_Day", "ndsi": "MODIS_Terra_Cloud_Fraction_Day",
            "viirs": "VIIRS_NOAA20_Clear_Sky_Confidence_Day"}
 POOL = ThreadPoolExecutor(max_workers=10)
-SAMPLE_LOCK = RLock()
-IN_PROGRESS = {}
 GIBS_WMTS = "https://gibs.earthdata.nasa.gov/wmts/epsg3857/best/wmts.cgi?"
 MATRIX_LEVELS = {"terra": 9, "aqua": 9, "falsecolor": 9, "viirs": 9, "hotspots": 8, "ndsi": 8, "ndvi": 7}
 DAY = timedelta(days=1)
@@ -102,66 +99,25 @@ def _hotspot_coverage(day, bounds):
                for red, green, blue, alpha in image.getdata())
 
 
-def _sample_job(layer, day, bounds):
-    # Terra colour, false colour and snow maps share the same cloud product.
-    product = SENSORS.get(layer, layer)
-    key = (product, day, bounds)
-    with SAMPLE_LOCK:
-        if shared := IN_PROGRESS.get(key):
-            job, callers = shared
-            IN_PROGRESS[key] = (job, callers + 1)
-            return key, job
-        job = (POOL.submit(_hotspot_coverage, day.isoformat(), bounds) if layer == "hotspots"
-               else POOL.submit(quality, product, day.isoformat(), bounds))
-        IN_PROGRESS[key] = (job, 1)
+def _sample_candidates(layer, days, bounds):
+    def sample(day):
+        if layer == "hotspots":
+            return _hotspot_coverage(day.isoformat(), bounds)
+        return quality(SENSORS[layer], day.isoformat(), bounds)
 
-    def forget(completed):
-        with SAMPLE_LOCK:
-            shared = IN_PROGRESS.get(key)
-            if shared and shared[0] is completed:
-                del IN_PROGRESS[key]
-
-    job.add_done_callback(forget)
-    return key, job
-
-
-def _sample_candidates(layer, days, bounds, *, target=None):
-    ordered = list(dict.fromkeys(days))
-    if target is not None:
-        ordered.sort(key=lambda day: abs(day - target))
-    samples = [_sample_job(layer, day, bounds) for day in ordered]
-    pending = {job: day for (_, job), day in zip(samples, ordered)}
-    deadline = monotonic() + 4
+    samples = {day: POOL.submit(sample, day) for day in dict.fromkeys(days)}
+    done, pending = wait(samples.values(), timeout=4)
+    for job in pending:
+        job.cancel()
     values = {}
-    try:
-        while pending:
-            done, _ = wait(pending, timeout=max(0, deadline - monotonic()), return_when=FIRST_COMPLETED)
-            if not done:
-                break
-            for job in done:
-                day = pending.pop(job)
-                try:
-                    value = job.result()
-                    if value is not None:
-                        values[day] = value
-                except (OSError, ValueError):
-                    pass
-            if target is not None:
-                clear_distance = min((abs(day - target) for day, score in values.items() if score <= CLEAR_TARGET),
-                                     default=timedelta.max)
-                if clear_distance < min((abs(day - target) for day in pending.values()), default=timedelta.max):
-                    break
-    finally:
-        # Drop irrelevant queued work while keeping shared probes usable by other requests.
-        with SAMPLE_LOCK:
-            for key, job in samples:
-                shared = IN_PROGRESS.get(key)
-                if not shared or shared[0] is not job:
-                    continue
-                callers = shared[1] - 1
-                IN_PROGRESS[key] = (job, callers)
-                if not callers:
-                    job.cancel()
+    for day, job in samples.items():
+        if job in done:
+            try:
+                value = job.result()
+                if value is not None:
+                    values[day] = value
+            except (OSError, ValueError):
+                pass
     return values
 
 
@@ -177,38 +133,35 @@ def _probe_dates(days, target, offsets, *, skip=()):
     return probes
 
 
-def _cloud_date(layer, days, target, bounds, locked):
-    near = [days[0]] if locked else _probe_dates(days, target, NEAR_OFFSETS) or [days[0]]
-    distance = min(abs(day - target) for day in near)
-    closest = [day for day in near if abs(day - target) == distance]
-    scores = _sample_candidates(layer, closest, bounds)
-    if not locked and min(scores.values(), default=101) > CLEAR_TARGET:
-        scores.update(_sample_candidates(layer, [day for day in near if day not in closest], bounds, target=target))
-    checked = near
-    if not locked and min(scores.values(), default=101) > CLEAR_TARGET:
-        wide = _probe_dates(days, target, WIDE_OFFSETS, skip=near)
-        scores.update(_sample_candidates(layer, wide, bounds, target=target))
-        checked = near + wide
-    if not locked and scores and min(scores.values()) > CLEAR_TARGET:
+def _cloud_dates(layer, choices, targets, bounds, locked):
+    # Check close dates first. Expand only on the side that still needs a clearer image.
+    near = [[days[0]] if index in locked else _probe_dates(days, target, NEAR_OFFSETS) or [days[0]]
+            for index, (days, target) in enumerate(zip(choices, targets))]
+    scores = _sample_candidates(layer, [day for group in near for day in group], bounds)
+    wide = [_probe_dates(days, target, WIDE_OFFSETS, skip=near[index])
+            if index not in locked and not any(scores.get(day, 101) <= CLEAR_TARGET for day in near[index]) else []
+            for index, (days, target) in enumerate(zip(choices, targets))]
+    scores.update(_sample_candidates(layer, [day for group in wide for day in group], bounds))
+    examined = [close + extended for close, extended in zip(near, wide)]
+    refinements = []
+    for index, (days, checked, target) in enumerate(zip(choices, examined, targets)):
         measured = [day for day in checked if day in scores]
+        if index in locked or not measured or min(scores[day] for day in measured) <= CLEAR_TARGET:
+            continue
         best = sorted(measured, key=lambda day: (scores[day], abs(day - target)))[:2]
         available = set(days).difference(checked)
         extra = list(dict.fromkeys(day + offset * DAY for day in best for offset in (-1, 1, -2, 2)
                                    if day + offset * DAY in available))
-        scores.update(_sample_candidates(layer, extra, bounds, target=target))
-        checked = checked + extra
-    best = min((day for day in checked if day in scores),
-               key=lambda day: (max(0, scores[day] - CLEAR_TARGET), abs(day - target), scores[day]), default=days[0])
-    return best, scores.get(best)
-
-
-def _cloud_dates(layer, choices, targets, bounds, locked):
-    # A cloudy period can expand its search without waiting for the other one.
-    with ThreadPoolExecutor(max_workers=2) as periods:
-        jobs = [periods.submit(_cloud_date, layer, days, target, bounds, index in locked)
-                for index, (days, target) in enumerate(zip(choices, targets))]
-        chosen, estimates = zip(*(job.result() for job in jobs))
-    return list(chosen), list(estimates)
+        checked.extend(extra)
+        refinements.extend(extra)
+    scores.update(_sample_candidates(layer, refinements, bounds))
+    chosen = []
+    for days, target, checked in zip(choices, targets, examined):
+        measured = [day for day in checked if day in scores]
+        best = min(measured, key=lambda day: (max(0, scores[day] - CLEAR_TARGET), abs(day - target), scores[day]),
+                   default=days[0])
+        chosen.append(best)
+    return chosen, [scores.get(day) for day in chosen]
 
 
 def _cloud_note(layer, chosen, estimates, labels):
@@ -293,8 +246,6 @@ def recommend_layer_dates(layer, a, b, *, event=None, bounds=None, category="", 
     if not all(ranked):
         raise ValueError("No available dates bracket this event for the selected layer.")
     chosen = [days[0] for days in ranked]
-    cloud = None
-    timing_note = ""
     if monthly:
         note = "Selected distinct monthly composites on either side of the event." if anchor else "Selected distinct monthly composites."
     elif bounds and verified:
@@ -309,22 +260,14 @@ def recommend_layer_dates(layer, a, b, *, event=None, bounds=None, category="", 
         else:
             chosen, estimates = _cloud_dates(layer, ranked, targets, rounded, locked_indices)
             note = _cloud_note(layer, chosen, estimates, ("B", "A") if reverse else ("A", "B"))
-            cloud = dict(zip(("b", "a") if reverse else ("a", "b"), estimates),
-                         kind="confidence" if layer == "viirs" else "estimate")
             if anchor and category.casefold() == "flood" and chosen[1] - anchor > 5 * DAY:
-                timing_note = f"The later image was taken {(chosen[1] - anchor).days} days after the flood."
-                note += " " + timing_note
+                note += f" The later image was taken {(chosen[1] - anchor).days} days after the flood."
     else:
         note = ("Selected nearby published dates. Cloud coverage was not checked for this area."
                 if verified else "Archive and cloud coverage could not be checked.")
     if reverse:
         chosen.reverse()
-    result = {"a": chosen[0].isoformat(), "b": chosen[1].isoformat(), "note": note, "verified": verified}
-    if cloud:
-        result["cloud"] = cloud
-    if timing_note:
-        result["timing_note"] = timing_note
-    return result
+    return {"a": chosen[0].isoformat(), "b": chosen[1].isoformat(), "note": note, "verified": verified}
 
 
 def choose_dates(plan, locked=()):
@@ -332,7 +275,6 @@ def choose_dates(plan, locked=()):
     if not plan.get("event_date"):
         locked = ("before", "after")
     if plan.get("scenes"):
-        plan["cloud"] = {"a": 2.0, "b": 4.0, "kind": "scene"}
         plan["cloud_note"] = ("Sentinel-2 reports 2.0% scene cloud before and 4.0% after. "
                               "These figures cover the full acquisitions and apply only when Sentinel-2 loads.")
         return
@@ -355,8 +297,4 @@ def choose_dates(plan, locked=()):
     except ValueError:
         plan["cloud_note"] = "Cloud coverage could not be checked for these dates."
     else:
-        plan.update(before=recommendation["a"], after=recommendation["b"], cloud_note=recommendation["note"],
-                    dates_verified=recommendation["verified"])
-        for field in ("cloud", "timing_note"):
-            if field in recommendation:
-                plan[field] = recommendation[field]
+        plan.update(before=recommendation["a"], after=recommendation["b"], cloud_note=recommendation["note"])

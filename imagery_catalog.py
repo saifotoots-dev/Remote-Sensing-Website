@@ -12,8 +12,6 @@ class Product:
 
 
 DEFAULT_IMAGERY = "viirs"
-RADAR_DIFFERENCE_POLARIZATIONS = {"sar-vh-difference": "vh", "sar-vv-repeat": "vv"}
-RADAR_LAYERS = frozenset({"sar", *RADAR_DIFFERENCE_POLARIZATIONS})
 TRUE_COLOUR = (
     "In true colour, vegetation often appears green, water dark, and thick cloud or snow white. "
     "A grey or tan plume may be smoke. Check whether it obscures or follows features on the ground."
@@ -48,12 +46,6 @@ IMAGERY = {
                     "The product uses NDSI to identify snow cover. Use the legend to separate snow detections, cloud and missing observations. "
                     "This product does not estimate snow depth.",
                     "MODIS_Terra_NDSI_Snow_Cover"),
-    "sar-vh-difference": Product("VH Backscatter Difference – Comparison − Baseline (Sentinel-1)", date(2014, 10, 1),
-                                "The change image subtracts baseline VH backscatter from comparison VH on the same orbit track, in decibels. "
-                                "Blue indicates weaker returns and red indicates stronger returns. Changes can reflect snow, moisture, roughness or vegetation."),
-    "sar-vv-repeat": Product("Pre-event VV Repeat Difference – Baseline Check (Sentinel-1)", date(2014, 10, 1),
-                             "The change image subtracts earlier VV backscatter from a repeat pass before the event on the same orbit track. "
-                             "It shows how much radar returned signals varied before the event."),
     "ndvi": Product("Vegetation & Burn Recovery – Monthly NDVI (MODIS Terra)", date(2000, 3, 1),
                     "The monthly NDVI product shows vegetation greenness. Compare matching months across years to account for seasonal differences.",
                     "MODIS_Terra_L3_NDVI_Monthly"),

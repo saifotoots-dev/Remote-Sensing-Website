@@ -1,13 +1,12 @@
 """Python-rendered workspace, chat and map panes."""
 
 from datetime import date
-from functools import lru_cache
 from html import escape
 import re
 from urllib.parse import urlencode, urlsplit
 
 from explorer_browser import CHAT_VIEW_SCRIPT, WORKSPACE_PANEL_SCRIPT, WORKSPACE_SCRIPT, python_bridge
-from disaster_search import CATEGORIES, COMPARISON_CATALOG, COMPARISONS_BY_CATEGORY, hazard_type, tokens
+from disaster_search import CATALOG, CATEGORIES, hazard_type, tokens
 from imagery_catalog import IMAGERY
 
 # Each case uses the original interactive export and its separate methods page.
@@ -44,6 +43,11 @@ ICONS = {
     "add": '<path d="M6 12h12m-6-6v12"/>',
     "document": '<path d="M7 3h7l4 4v14H6V3h1Zm7 0v5h4M9 12h6m-6 4h6"/>',
     "panel": '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M14.5 5v14M17 9h1.5M17 12h1.5"/>',
+    "globe": '<circle cx="12" cy="12" r="9"/><ellipse cx="12" cy="12" rx="4" ry="9"/><path d="M3 12h18M5 6h14M5 18h14"/>',
+    "wildfire": '<path d="M12 2.5c1.2 2.8 4.8 4.8 4.8 9.2a4.8 4.8 0 0 1-9.6 0c0-1.6.7-3.1 1.6-4.2.1 1.5 1 2.4 2.1 2.4-.7-2.2-.3-5.1 1.1-7.4Z"/><path d="M12 14.5c1.1 0 2 .9 2 2a2 2 0 1 1-4 0c0-1.1.9-2 2-2Z"/>',
+    "flood": '<path d="M12 3.2c-2.6 3.5-5.5 6.4-5.5 9.6a5.5 5.5 0 0 0 11 0c0-3.2-2.9-6.1-5.5-9.6Z"/><path d="M4 19.2c1.8 0 2.5-1.2 4-1.2s2.2 1.2 4 1.2 2.5-1.2 4-1.2 2.2 1.2 4 1.2"/>',
+    "earthquake": '<path d="M2.5 13h4l2.2-6 3.1 11.5 2.7-8.5 1.9 3h5.1"/>',
+    "tornado": '<path d="M4 5h16M6 9h12M8.5 13h8M10.5 17h4.5M12 20.5h1.5"/>',
 }
 
 
@@ -131,7 +135,15 @@ iframe { display: block; width: 100%; height: 100%; border: 0; }
 #assistant-panel { background: var(--paper); border-left: 1px solid #343941; }
 body:has(#toggle-assistant:not(:checked)) #assistant-panel { display: none; }
 #map-panel { background: #111418; }
-@media (max-width: 900px) {
+.lang-toggle {
+  display: inline-flex; align-items: center; gap: 4px; padding: .38rem .58rem;
+  border-radius: .45rem; background: var(--raised); border: 1px solid #373d46;
+  font-size: .78rem; font-weight: 700; color: #aab2bc;
+}
+.lang-toggle:hover { background: #282e37; border-color: #5b6d85; }
+.lang-opt { padding: 1px 4px; border-radius: 4px; }
+.lang-opt.active { color: #ffffff; background: #2b3c54; }
+@media (max-width: 1100px) {
   .workspace { grid-template-columns: minmax(0, 1fr); }
   #assistant-panel {
     position: absolute; z-index: 4; top: .55rem; right: .55rem; bottom: .55rem;
@@ -177,7 +189,7 @@ body { height: 100dvh; color: #e8ecf0; background: var(--paper); }
 .new-chat:hover { background: #2b313a; }
 .chat-log {
   overflow-y: auto; min-height: 0; padding: 1.1rem .9rem .85rem;
-  scrollbar-width: thin; scrollbar-color: #555d69 transparent; overscroll-behavior: contain;
+  scrollbar-width: thin; scrollbar-color: #555d69 transparent;
 }
 .welcome h2 { font-size: clamp(1.42rem, 7.1vw, 1.85rem); letter-spacing: -.048em; margin: .05rem 0 .45rem; }
 .welcome p { font-size: 1rem; line-height: 1.52; margin: 0; color: #aab2bc; }
@@ -190,8 +202,10 @@ body { height: 100dvh; color: #e8ecf0; background: var(--paper); }
 }
 .starters button:hover { background: #242a32; border-color: #586d86; }
 .prompt-dot { border-radius: 100%; width: .5rem; height: .5rem; flex: none; background: #8197b1; }
-.prompt-0, .prompt-1 { background: #bd835f; }
-.prompt-2 { background: #75a4d2; }
+.prompt-0 { background: #ff7849; box-shadow: 0 0 8px #ff784999; }
+.prompt-1 { background: #ff7849; box-shadow: 0 0 8px #ff784999; }
+.prompt-2 { background: #38bdf8; box-shadow: 0 0 8px #38bdf899; }
+.prompt-3 { background: #2dd4bf; box-shadow: 0 0 8px #2dd4bf99; }
 .turn { margin-bottom: 1.15rem; }
 .turn:last-of-type { margin-bottom: 0; }
 .asked { display: flex; justify-content: flex-end; margin-bottom: .8rem; }
@@ -231,7 +245,6 @@ body { height: 100dvh; color: #e8ecf0; background: var(--paper); }
 .comparison-dates div { background: #15191f; border-radius: .36rem; padding: .36rem .45rem; }
 .comparison-dates dt { font-size: .78rem; color: #aebac8; }
 .comparison-dates dd { font-size: .875rem; font-weight: 650; margin: .15rem 0 0; }
-.comparison-dates .cloud-estimate { display: block; color: #aebac8; font-size: .72rem; font-weight: 500; margin-top: .2rem; }
 .comparison-result a {
   display: inline-flex; gap: .4rem; align-items: center; color: #a9cefa;
   font-size: .85rem; font-weight: 650; text-underline-offset: .18em; margin-top: .65rem;
@@ -265,6 +278,7 @@ body { height: 100dvh; color: #e8ecf0; background: var(--paper); }
   color: #ffd3c7; font-size: .9rem; border: 1px solid #714739;
   border-radius: .45rem; padding: .6rem .7rem; margin: .6rem 0 0; background: #322420;
 }
+#latest { height: 1px; }
 """
 
 MAP_STYLE = """
@@ -281,14 +295,57 @@ body {
 .map-title { display: flex; align-items: center; gap: .55rem; min-width: 0; }
 .map-title svg { color: #a7cefa; }
 .map-top h1 { font-size: .95rem; line-height: 1.25; margin: 0; letter-spacing: -.015em; overflow-wrap: anywhere; }
-.map-nav { display: flex; align-items: center; gap: .23rem; overflow-x: auto; scrollbar-width: thin; }
-.map-nav a, .notes {
-  color: #c2cad5; font-size: .875rem; line-height: 1.25; white-space: nowrap;
-  text-decoration: none; border: 1px solid transparent; border-radius: .4rem;
-  padding: .4rem .55rem;
+.map-nav {
+  display: flex; align-items: center; gap: .38rem; padding: .22rem;
+  border-radius: 999px; background: #0f1217e0; border: 1px solid #3b4452;
+  box-shadow: 0 4px 16px #0000004d; overflow-x: auto; scrollbar-width: none;
 }
-.map-nav a[aria-current] { background: #27374a; color: #d3e7ff; border-color: #425a78; font-weight: 650; }
-.map-nav a:hover:not([aria-current]), .notes:hover { background: #252b34; }
+.map-nav::-webkit-scrollbar { display: none; }
+.map-nav a {
+  --hz: #8fc4ff; --sd: 0.8s;
+  position: relative; overflow: hidden;
+  display: inline-flex; align-items: center; gap: .38rem;
+  color: #e4eaf3; font-size: .82rem; font-weight: 650; line-height: 1.2; white-space: nowrap;
+  text-decoration: none; background: #1c222b; border: 1px solid #37404e; border-radius: 999px;
+  padding: .4rem .78rem; transition: transform .15s, background .16s, border-color .16s, box-shadow .18s;
+}
+.map-nav a svg { width: .95rem; height: .95rem; color: var(--hz); flex: none; }
+.map-nav a:hover {
+  background: #242c38; border-color: color-mix(in srgb, var(--hz) 65%, #fff 12%); color: #fff;
+  transform: translateY(-1px); box-shadow: 0 3px 12px color-mix(in srgb, var(--hz) 26%, transparent);
+}
+.map-nav a[aria-current] {
+  background: color-mix(in srgb, var(--hz) 18%, #1a2029); border-color: var(--hz); color: #fff;
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--hz) 45%, transparent), 0 0 14px color-mix(in srgb, var(--hz) 32%, transparent);
+}
+.map-nav a::after {
+  content: ''; position: absolute; top: -35%; bottom: -35%; left: -65%; width: 48%; pointer-events: none;
+  background: linear-gradient(115deg, transparent 0%, rgba(255,255,255,0.04) 28%, rgba(255,255,255,0.34) 50%, rgba(255,255,255,0.04) 72%, transparent 100%);
+  transform: translateX(-160%) skewX(-20deg); opacity: 0;
+  animation: nav-sheen 0.85s cubic-bezier(0.22,1,0.36,1) var(--sd) 1 forwards;
+}
+.map-nav a:hover::after {
+  animation: nav-sheen-hover 0.72s cubic-bezier(0.22,1,0.36,1) 0s 1 forwards;
+}
+@keyframes nav-sheen {
+  0% { transform: translateX(-140%) skewX(-20deg); opacity: 0; }
+  18% { opacity: 1; }
+  100% { transform: translateX(460%) skewX(-20deg); opacity: 0; }
+}
+@keyframes nav-sheen-hover {
+  0% { transform: translateX(-140%) skewX(-20deg); opacity: 0; }
+  18% { opacity: 1; }
+  100% { transform: translateX(460%) skewX(-20deg); opacity: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .map-nav a::after, .map-nav a:hover::after { animation: none !important; opacity: 0 !important; }
+  .map-nav a { transition: none !important; }
+}
+.notes {
+  color: #e0e6ee; font-size: .85rem; line-height: 1.25; white-space: nowrap;
+  text-decoration: none; border: 1px solid #393f49; border-radius: .45rem; padding: .4rem .6rem;
+}
+.notes:hover { background: #252b34; }
 .notes { display: inline-flex; align-items: center; gap: .32rem; color: #e0e6ee; border-color: #393f49; }
 .notes svg { width: .95rem; height: .95rem; }
 .satellite { border: 0; display: block; width: 100%; height: 100%; background: #111418; }
@@ -320,7 +377,8 @@ body {
 # The supplied map already supports opening and closing its controls on mobile.
 # Use that same layout in the workspace so the map can occupy the entire pane.
 EMBED_STYLE = """
-.app-shell { display: block; }
+.top-header, .event-picker, .assistant-drawer { display: none !important; }
+.app-shell { display: block; height: 100dvh !important; }
 .map-workspace { height: 100dvh; }
 .sidebar {
   position: absolute; left: 0; top: 0; bottom: 0; width: min(280px, 82vw);
@@ -389,6 +447,7 @@ def workspace_page(session_id):
     <div class="brand-copy"><h1>Canada Explorer</h1><small>Canadian Disasters Monitor</small></div>
   </div>
   <nav class="top-links" aria-label="Workspace shortcuts">
+    <button type="button" id="ws-lang-toggle" class="lang-toggle" title="English / Français"><span class="lang-opt active" data-lo="en">EN</span><span>|</span><span class="lang-opt" data-lo="fr">FR</span></button>
     <a class="full-explorer" href="index.html" target="_blank" rel="noopener">{icon("map")} Full explorer</a>
     <input id="toggle-assistant" type="checkbox" role="switch" aria-controls="assistant-panel" checked>
     <label class="assistant-switch" for="toggle-assistant">{icon("panel")} Assistant</label>
@@ -403,7 +462,7 @@ def workspace_page(session_id):
   </section>
 </div>"""
     script = WORKSPACE_SCRIPT + "\n\n" + WORKSPACE_PANEL_SCRIPT
-    return document("Canada Explorer | Canadian Disasters Monitor", content, WORKSPACE_STYLE, script)
+    return document("Canada Explorer | Canadian Disasters Monitor", content + "<script>(function(){var l='en';try{if(localStorage.getItem('canada_explorer_lang')==='fr')l='fr';}catch(e){}function apply(n){l=n==='fr'?'fr':'en';try{localStorage.setItem('canada_explorer_lang',l);}catch(e){}document.documentElement.lang=l;document.querySelectorAll('[data-lo]').forEach(function(el){el.classList.toggle('active',el.getAttribute('data-lo')===l);});}apply(l);var b=document.getElementById('ws-lang-toggle');if(b)b.addEventListener('click',function(){apply(l==='en'?'fr':'en');});})();</script>", WORKSPACE_STYLE, script)
 
 
 def map_view_url(view, session_id, comparison_id=""):
@@ -413,28 +472,21 @@ def map_view_url(view, session_id, comparison_id=""):
     return escape("map?" + urlencode(query), quote=True)
 
 
-@lru_cache(maxsize=None)
-def catalog_button(event_id):
-    event = COMPARISON_CATALOG[event_id].event
-    day = date.fromisoformat(event.date)
-    name = event.title if event.pattern else event.place
-    return (f'<button type="submit" name="event" value="{escape(event_id)}" aria-label="Compare {escape(name)} on {day}">'
-            f'<time datetime="{day}">{day:%d %b %Y}</time><span>{escape(name)}</span>'
-            '<span class="arrow" aria-hidden="true">↗</span></button>')
-
-
-@lru_cache(maxsize=None)
-def event_search_terms(day, title, place):
-    return frozenset(tokens(f"{day} {title} {place}"))
-
-
 def catalog_panel(view, session_id, token, colab, query):
-    rows = COMPARISONS_BY_CATEGORY[view]
-    terms = set(tokens(query)) if query else set()
-    matches = ([row for row in rows if terms <= event_search_terms(row.event.date, row.event.title, row.event.place)]
-               if terms else rows)
+    rows = [row for row in CATALOG.values() if row.category == view]
+    terms = set(tokens(query))
+    matches = [row for row in rows if terms <= set(tokens(row.event.date + " " + row.event.title + " " + row.event.place))]
+    buttons = []
+    for row in matches:
+        event = row.event
+        day = date.fromisoformat(event.date)
+        name = event.title if event.pattern else event.place
+        label = "Event record" if event.date < "2000-02-24" else "Compare"
+        buttons.append(f'<button type="submit" name="event" value="{escape(row.id)}" aria-label="{label} {escape(name)} on {day}">'
+                       f'<time datetime="{day}">{day:%d %b %Y}</time><span>{escape(name)}</span>'
+                       f'<span class="arrow" aria-hidden="true">↗</span></button>')
     count = f"{len(matches)} of {len(rows)}" if terms else str(len(rows))
-    listing = "".join(catalog_button(row.id) for row in matches) or "<p>No matching records. Try another place or year.</p>"
+    listing = "".join(buttons) or "<p>No matching records. Try another place or year.</p>"
     hidden = f'<input type="hidden" name="session" value="{escape(session_id)}">'
     return f"""<details class="catalog" open><summary>{view.capitalize()} events <small>{count} · newest first</small></summary>
 <form class="catalog-tools" action="map" method="get">{hidden}<input type="hidden" name="view" value="{view}">
@@ -442,7 +494,7 @@ def catalog_panel(view, session_id, token, colab, query):
 <button type="submit">Filter</button></form>
 <form action="event" method="get">{hidden}
 <input type="hidden" name="catalog_token" value="{escape(token)}"><div class="event-list">{listing}</div></form>
-<p>Choose an event to open its satellite comparison.</p></details>"""
+<p>Choose an event to open its comparison. The assistant provides the history for earlier records.</p></details>"""
 
 
 def map_page(view, session_id, comparison_id="", comparison=None, catalog_token="", colab=False, query="", selection="", historical=None):
@@ -454,17 +506,25 @@ def map_page(view, session_id, comparison_id="", comparison=None, catalog_token=
             title = comparison["title"]
             name = "Event comparison"
     links = []
+    haz_meta = {
+        "canada": ("#8fc4ff", "globe", "0.8s"),
+        "wildfire": ("#ff7849", "wildfire", "0.94s"),
+        "flood": ("#38bdf8", "flood", "1.08s"),
+        "earthquake": ("#c084fc", "earthquake", "1.22s"),
+        "tornado": ("#2dd4bf", "tornado", "1.36s"),
+    }
     for key, (label, *_rest) in MAPS.items():
         current = ' aria-current="page"' if key == view and not comparison else ""
-        links.append(f'<a href="{map_view_url(key, session_id)}"{current}>{escape(label)}</a>')
+        hz, ic, sd = haz_meta.get(key, ("#8fc4ff", "globe", "0.8s"))
+        links.append(f'<a href="{map_view_url(key, session_id)}"{current} style="--hz:{hz};--sd:{sd}">{icon(ic)}<span>{escape(label)}</span></a>')
     if comparison:
-        links.insert(0, f'<a href="{map_view_url(view, session_id, comparison_id)}" aria-current="page">Comparison</a>')
+        links.insert(0, f'<a href="{map_view_url(view, session_id, comparison_id)}" aria-current="page" style="--hz:#8fc4ff;--sd:0.72s">{icon("map")}<span>Comparison</span></a>')
     notes = (
         f'<a class="notes" href="{notes_url}" target="_blank" rel="noopener">'
         f'{icon("document")} Case notes</a>'
         if view != "canada" else ""
     )
-    marker = (f'<a hidden id="catalog-selection" data-key="{escape(selection)}" href="chat?{escape(urlencode({"session":session_id,"selection":selection}))}"></a>' if selection else "")
+    marker = (f'<a hidden id="catalog-selection" data-key="{escape(selection)}" href="chat?{escape(urlencode({"session":session_id,"selection":selection}))}#latest"></a>' if selection else "")
     if historical:
         title = historical.title
         map_body = ('<section class="historical"><h2>Satellite imagery unavailable</h2>'
@@ -495,9 +555,10 @@ def comparison_explorer(embedded, plan):
 
     def select_option(match):
         value = match["value"]
-        return f'<option value="{value}"{" selected" if value == dataset else ""}>'
+        attrs = re.sub(r'\s+selected\b', '', match["attrs"])
+        return f'<option value="{value}"{" selected" if value == dataset else ""}{attrs}>'
 
-    embedded = re.sub(r'<option value="(?P<value>[\w-]+)"(?: selected)?>',
+    embedded = re.sub(r'<option value="(?P<value>[\w-]+)"(?P<attrs>[^>]*)>',
                       lambda match: select_option(match) if match["value"] in IMAGERY else match[0], embedded)
     for key, field, default in (("a", "before", "2023-07-15"), ("b", "after", "2023-08-15")):
         embedded = embedded.replace(
@@ -517,21 +578,13 @@ def comparison_explorer(embedded, plan):
         embedded.replace("</head>", f"<style>{COMPARISON_MAP_STYLE}</style></head>", 1)
         .replace("CANADA-WIDE EXPLORATION</span><b>13 provinces &amp; territories</b>",
                  f"{escape(plan['place'])}</span>", 1)
-        .replace('class="period-date">15 JUL 2023', 'class="period-date">Pending', 1)
-        .replace('class="period-date">15 AUG 2023', 'class="period-date">Pending', 1)
+        .replace('id="map-date-a">15 JUL 2023', 'id="map-date-a">Pending', 1)
+        .replace('id="map-date-b">15 AUG 2023', 'id="map-date-b">Pending', 1)
     )
     settings = {key: plan[key] for key in ("place", "lat", "lon", "mode", "before", "after", "dataset")}
     settings["event-date"] = plan.get("event_date") or ""
-    cloud = plan.get("cloud", {})
-    if cloud and cloud["kind"] != "scene":
-        settings["cloud-kind"] = cloud["kind"]
-        for period in ("a", "b"):
-            if cloud.get(period) is not None:
-                settings[f"cloud-{period}"] = cloud[period]
-    if plan.get("dates_verified"):
-        settings["dates-verified"] = "1"
-    if timing_note := plan.get("timing_note"):
-        settings["timing-note"] = timing_note
+    if not plan.get("scenes") and plan.get("cloud_note"):
+        settings["cloud-note"] = plan["cloud_note"]
     for field in ("before", "after"):
         if target := plan.get("imagery_targets", {}).get(field):
             settings[f"target-{field}"] = target
@@ -600,28 +653,17 @@ def comparison_result(turn, session_id, open_comparison):
     marker = f' id="comparison-update" data-comparison-id="{escape(comparison_id)}"' if comparison_id == open_comparison else ""
     label = "Sentinel-2B true colour · 10 m" if plan.get("scenes") else IMAGERY[plan["dataset"]].title
     mode = {"swipe": "Swipe", "split": "Side by side", "single": "Single"}[plan["mode"]]
-    cloud = plan.get("cloud", {})
-
-    def date_chip(field, period):
-        date_label = date.fromisoformat(plan[field]).strftime("%b %d, %Y")
-        estimate = cloud.get(period)
-        if estimate is None:
-            return date_label
-        label, description = {
-            "estimate": ("cloud", "NASA daytime cloud estimate over the study area"),
-            "confidence": ("low confidence", "NASA VIIRS estimate of the area without high clear-sky confidence"),
-            "scene": ("scene cloud", "Approximate cloud cover for the entire satellite scene"),
-        }[cloud["kind"]]
-        return f'{date_label}<small class="cloud-estimate" title="{description}">{estimate:g}% {label}</small>'
-
+    before = date.fromisoformat(plan["before"]).strftime("%b %d, %Y")
+    after = date.fromisoformat(plan["after"]).strftime("%b %d, %Y")
     return f"""
 <section class="comparison-result" aria-label="Comparison settings">
   <h3>{escape(plan["title"])}</h3>
   <p class="dataset">{escape(label)} · {mode}</p>
   <dl class="comparison-dates">
-    <div><dt>Before</dt><dd>{date_chip("before", "a")}</dd></div>
-    <div><dt>After</dt><dd>{date_chip("after", "b")}</dd></div>
+    <div><dt>Before</dt><dd>{before}</dd></div>
+    <div><dt>After</dt><dd>{after}</dd></div>
   </dl>
+  <p>{escape(plan.get("cloud_note","Checking cloud cover when the map opens."))}</p>
   <a{marker} href="{map_view_url("canada", session_id, comparison_id)}" target="map-view">{icon("map")} View on map</a>
 </section>"""
 
@@ -686,7 +728,7 @@ def chat_page(session_id, nonce, turns, gemini_enabled, colab, error="", open_co
     {reset}
   </header>
   <main class="chat-log" aria-label="Chat messages" aria-live="polite" tabindex="0">
-    {welcome}{history}{feedback}
+    {welcome}{history}{feedback}<div id="latest"></div>
   </main>
   <form class="composer" action="chat" method="{method}">
     <input type="hidden" id="viewer" name="viewer" value="" data-vision="{'yes' if gemini_enabled else 'no'}">
@@ -702,12 +744,5 @@ def chat_page(session_id, nonce, turns, gemini_enabled, colab, error="", open_co
     </div>
     <p id="chat-hint">{hint}</p>
   </form>
-</div>
-<script>
-{{
-  const log = document.querySelector('.chat-log');
-  const latest = log.querySelector('.feedback') || log.querySelector('.turn:last-of-type');
-  if (latest) log.scrollTop += latest.getBoundingClientRect().top - log.getBoundingClientRect().top;
-}}
-</script>"""
+</div>"""
     return document("Explorer assistant", content, CHAT_STYLE, CHAT_VIEW_SCRIPT)

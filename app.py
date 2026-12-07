@@ -2,13 +2,10 @@
 
 import argparse
 from contextlib import suppress
-from dataclasses import dataclass, field, replace
-from functools import lru_cache
-from gzip import compress
+from dataclasses import dataclass, field
 from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
-import logging
 from mimetypes import guess_type
 import os
 from pathlib import Path
@@ -17,19 +14,19 @@ from secrets import token_urlsafe
 from shutil import copyfileobj
 from threading import Lock
 from time import monotonic
-from urllib.error import HTTPError, URLError
+from urllib.error import URLError
 from urllib.parse import parse_qs, quote, unquote, urlencode, urlsplit
 from urllib.request import HTTPRedirectHandler, Request, build_opener
 
 from assistant_knowledge import CASE_STUDIES, LAYER_QUESTION, answer_question, model_context
-from disaster_search import (CATALOG, COMPARISON_CATALOG, SEARCH_INSTRUCTIONS, catalog_matches, grounded_result, hazard_type,
+from disaster_search import (CATALOG, SEARCH_INSTRUCTIONS, catalog_matches, grounded_result, hazard_type,
                              needs_fresh_search, recent_example, research_intent, wikidata_event)
 from event_comparison import DATASET_MIN, comparison_requested, pending_request, plan_comparison, utc_today
 from explorer_ui import MAPS, chat_page, embedded_explorer, map_page, workspace_page
-from imagery_catalog import DEFAULT_IMAGERY, IMAGERY, RADAR_DIFFERENCE_POLARIZATIONS
+from imagery_catalog import DEFAULT_IMAGERY, IMAGERY
 from observation_quality import choose_dates, recommend_layer_dates
 from scene_service import SceneJobs, SceneRequest
-from view_assistant import answer_event_question, answer_view, event_question, read_view, validate_capture, view_question
+from view_assistant import answer_view, read_view, validate_capture, view_question
 
 
 SITE_DIR = Path(__file__).resolve().parent / "site"
@@ -41,12 +38,6 @@ SESSION_LIFETIME = 6 * 60 * 60
 CAPTURE_LIFETIME = 45
 DEFAULT_MODEL = "gemini-4-hydrogen"
 GEMINI_4_MODELS = {DEFAULT_MODEL, "gemini-4-neon"}
-LOGGER = logging.getLogger(__name__)
-
-
-@lru_cache(maxsize=24)
-def compressed_asset(path, modified_ns):
-    return compress(path.read_bytes(), compresslevel=5, mtime=0)
 
 
 def render_event_scene(request):
@@ -140,7 +131,6 @@ def gemini_text(key, model, instructions, messages, config):
 
 
 def gemini_candidate(key, model, instructions, messages, config, search=False):
-    has_image = any("inlineData" in part for message in messages for part in message.get("parts", ()))
     if model in GEMINI_4_MODELS:
         # The response budget includes thinking. The older short caps could stop
         # generation before Gemini 4 reached the user-facing answer.
@@ -159,21 +149,13 @@ def gemini_candidate(key, model, instructions, messages, config, search=False):
         method="POST",
     )
     try:
-        timeout = 35 if search else 22 if has_image else 14
-        with build_opener(NoRedirect()).open(request, timeout=timeout) as response:
+        with build_opener(NoRedirect()).open(request, timeout=35 if search else 14) as response:
             result = json.loads(response.read(250_000))
         candidate = result["candidates"][0]
         if candidate.get("finishReason") != "STOP":
             return None
         return candidate
-    except HTTPError as error:
-        LOGGER.warning("Gemini request for %s returned HTTP %d", model, error.code)
-        error.close()
-        if model == "gemini-4-neon" and error.code in (403, 404):
-            LOGGER.warning("Gemini 4 Neon requires access through a paid Gemini API project")
-        return None
-    except (URLError, OSError, ValueError, KeyError, IndexError, TypeError, AttributeError) as error:
-        LOGGER.warning("Gemini request for %s failed (%s)", model, type(error).__name__)
+    except (URLError, OSError, ValueError, KeyError, IndexError, TypeError, AttributeError):
         return None
 
 
@@ -242,15 +224,14 @@ class ExplorerHandler(BaseHTTPRequestHandler):
         # The Colab preview may carry questions in its request URL.
         pass
 
-    def send_content(self, data, content_type="text/html; charset=utf-8", status=HTTPStatus.OK, *,
-                     retry_after=None, cache_control="no-store"):
+    def send_content(self, data, content_type="text/html; charset=utf-8", status=HTTPStatus.OK, *, retry_after=None):
         body = data.encode("utf-8") if isinstance(data, str) else data
         self.send_response(status)
         self.send_header("Content-Type", content_type)
         self.send_header("Content-Length", str(len(body)))
         if retry_after is not None:
             self.send_header("Retry-After", str(retry_after))
-        self.private_headers(cache_control)
+        self.private_headers()
         self.end_headers()
         if self.command != "HEAD":
             self.wfile.write(body)
@@ -302,9 +283,6 @@ class ExplorerHandler(BaseHTTPRequestHandler):
         if self.command == "HEAD":
             self.send_json({"status": "ok"})
             return
-        radar_single = request.layer in RADAR_DIFFERENCE_POLARIZATIONS and request.periods == ("a",)
-        if radar_single:
-            request = replace(request, periods=("a", "b"))
         job = self.server.scene_jobs.submit(request, render_event_scene)
         if job is None:
             self.send_json({"error": "The scene processor is busy. Try again in a moment."},
@@ -329,13 +307,12 @@ class ExplorerHandler(BaseHTTPRequestHandler):
             self.send_json({"error": "The scene provider could not complete the request. Try another date or a smaller area."},
                            HTTPStatus.BAD_GATEWAY)
             return
-        periods = {period: {**metadata, "url": f"api/scene-raster/{job.token}/{period}",
-                            "preview_url": f"api/scene-raster/{job.token}/{period}.webp"}
+        periods = {period: {**metadata, "url": f"api/scene-raster/{job.token}/{period}"}
                    for period, metadata in manifest["periods"].items() if period in rasters}
-        self.send_json({**manifest, "periods": {"a": periods["b"]} if radar_single else periods})
+        self.send_json({**manifest, "periods": periods})
 
-    def private_headers(self, cache_control="no-store"):
-        self.send_header("Cache-Control", cache_control)
+    def private_headers(self):
+        self.send_header("Cache-Control", "no-store")
         self.send_header("X-Colab-Notebook-Cache-Control", "no-cache")
         self.send_header("Referrer-Policy", "no-referrer")
         self.send_header("X-Content-Type-Options", "nosniff")
@@ -388,7 +365,7 @@ class ExplorerHandler(BaseHTTPRequestHandler):
                 latest = session.turns[-1].get("comparison_id", "") if session.turns else ""
                 self.render_chat(session_id, session, open_comparison=requested if requested == latest else "")
                 return
-            selected = COMPARISON_CATALOG.get(values.get("event", [""])[0])
+            selected = CATALOG.get(values.get("event", [""])[0])
             catalog_submit = selected and values.get("catalog_token", [""])[0] == session.catalog_token
             if not catalog_submit and values.get("nonce", [""])[0] != session.nonce:
                 self.render_chat(session_id, session, "This form expired. You can send your question again.")
@@ -413,42 +390,32 @@ class ExplorerHandler(BaseHTTPRequestHandler):
                         choose_dates(plan, plan.get("locked_dates", []))
                     location["comparison"] = comparison_id
             session.nonce = token_urlsafe(18)
-            self.redirect("chat?" + urlencode(location))
+            self.redirect("chat?" + urlencode(location) + "#latest")
 
     def record_answer(self, session, question, selected=None, viewer=None):
         viewer = viewer or {}
         layer_question = LAYER_QUESTION.search(question.strip())
-        topic = event_question(question)
-        visual = view_question(question)
         followup = bool(re.match(r"^(?:what|why|how|where|which|is|was|are|were|did|does|can|could|describe|explain|tell me)\b",question.strip(),re.I)
                         and not research_intent(question) and not re.match(r"^how (?:do i|can i|to)\b",question.strip(),re.I))
-        requested_records = catalog_matches(question) if hazard_type(question) and (topic or visual or followup) else []
+        requested_records = catalog_matches(question) if hazard_type(question) and (view_question(question) or followup) else []
         active_title = (session.active_comparison[1] or {}).get("title", MAPS[session.view][1])
         new_event = len(requested_records)==1 and requested_records[0].event.title!=active_title
-        if not selected and (topic or visual or followup) and not needs_fresh_search(question):
-            plan = session.active_comparison[1] if not new_event else None
-            record = (requested_records[0] if new_event and topic else
-                      CATALOG.get(session.historical) if not new_event else None)
-            if record:
-                event = record.event
+        if not selected and not new_event and (view_question(question) or followup) and not needs_fresh_search(question):
+            plan = session.active_comparison[1]
+            if session.historical and session.historical in CATALOG:
+                event = CATALOG[session.historical].event
                 plan = dict(title=event.title,place=event.place,history=event.history or event.details,event_date=event.date,
-                            sources=list(event.sources),historical=record.id not in COMPARISON_CATALOG)
-            if not plan and not new_event and session.view != "canada":
+                            sources=list(event.sources),historical=True)
+            if not plan and session.view != "canada":
                 case = next((c for c in CASE_STUDIES if c.page==MAPS[session.view][3]),None)
                 if case:
                     plan = dict(title=case.title,history=case.overview,case_method=case.layers+" "+case.limits,sources=case.sources(),dataset="Case-study layers")
-            suggestions = ""
-            if not plan and viewer and not new_event and not topic:
+            if not plan and viewer:
                 plan = dict(title="National satellite comparison",place="Canada",details="The national explorer displays the layers and dates you select.",dataset=DEFAULT_IMAGERY,sources=[])
             if plan:
-                if topic:
-                    answer, sources, mode, suggestions = answer_event_question(
-                        question, topic, plan, self.server.gemini_key, self.server.gemini_model, gemini_candidate, session.turns)
-                else:
-                    answer, sources, mode = answer_view(question,plan,viewer,self.server.gemini_key,self.server.gemini_model,
-                                                       gemini_text,session.turns)
-                session.turns.append(dict(question=question,answer=answer,sources=sources,mode=mode,
-                                          comparison_id="",comparison=None,search_suggestions=suggestions))
+                answer, sources, mode = answer_view(question,plan,viewer,self.server.gemini_key,self.server.gemini_model,
+                                                   gemini_text,session.turns)
+                session.turns.append(dict(question=question,answer=answer,sources=sources,mode=mode,comparison_id="",comparison=None))
                 del session.turns[:-MAX_TURNS]
                 return ""
         history = []
@@ -617,20 +584,10 @@ class ExplorerHandler(BaseHTTPRequestHandler):
             self.scene_manifest(url.query)
         elif path == "/api/imagery-dates":
             self.imagery_dates(url.query)
-        elif match := re.fullmatch(r"/api/scene-raster/([\w-]{24})/(a|b|delta)(\.webp)?", path):
-            token, period, preview = match.groups()
-            data = self.server.scene_jobs.image(token, period)
+        elif match := re.fullmatch(r"/api/scene-raster/([\w-]{24})/(a|b|delta)", path):
+            data = self.server.scene_jobs.image(*match.groups())
             if data is None:
                 self.send_json({"error": "This scene has expired. Reload the selected layer."}, HTTPStatus.NOT_FOUND)
-            elif preview:
-                from scene_preview import scene_preview
-
-                try:
-                    display = scene_preview(data)
-                except (ImportError, OSError, ValueError):
-                    self.send_json({"error": "The display image is unavailable."}, HTTPStatus.SERVICE_UNAVAILABLE)
-                else:
-                    self.send_content(display, "image/webp", cache_control="private, max-age=900, immutable")
             else:
                 self.send_content(data, "image/tiff")
         elif path == "/chat":
@@ -645,7 +602,7 @@ class ExplorerHandler(BaseHTTPRequestHandler):
         elif path == "/event":
             values = parse_qs(url.query,max_num_fields=3)
             session_id,session = self.server.conversation(values.get("session",[""])[0])
-            row = COMPARISON_CATALOG.get(values.get("event",[""])[0])
+            row = CATALOG.get(values.get("event",[""])[0])
             if not row or values.get("catalog_token",[""])[0] != session.catalog_token:
                 self.send_error(HTTPStatus.BAD_REQUEST,"Reopen the event list and choose a record.")
                 return
@@ -716,28 +673,14 @@ class ExplorerHandler(BaseHTTPRequestHandler):
             self.send_error(HTTPStatus.NOT_FOUND)
             return
         with asset.open("rb") as source:
-            metadata = os.fstat(source.fileno())
-            compressible = asset.suffix in {".css", ".geojson", ".html", ".js", ".json", ".svg"}
-            encodings = self.headers.get("Accept-Encoding", "").lower().split(",")
-            gzip_allowed = any(encoding.strip() == "gzip" for encoding in encodings)
-            encoded = compressed_asset(asset, metadata.st_mtime_ns) if (compressible and gzip_allowed and
-                                                                       1_024 <= metadata.st_size <= 3_000_000) else None
             self.send_response(HTTPStatus.OK)
             # Windows MIME registries sometimes map JavaScript source to text/plain.
             content_type = "text/javascript" if asset.suffix == ".js" else guess_type(asset.name)[0]
             self.send_header("Content-Type", content_type or "application/octet-stream")
-            self.send_header("Cache-Control", "public, max-age=300")
-            if compressible:
-                self.send_header("Vary", "Accept-Encoding")
-            if encoded is not None:
-                self.send_header("Content-Encoding", "gzip")
-            self.send_header("Content-Length", str(len(encoded) if encoded is not None else metadata.st_size))
+            self.send_header("Content-Length", str(os.fstat(source.fileno()).st_size))
             self.end_headers()
             if self.command != "HEAD":
-                if encoded is not None:
-                    self.wfile.write(encoded)
-                else:
-                    copyfileobj(source, self.wfile)
+                copyfileobj(source, self.wfile)
 
 
 def main():
