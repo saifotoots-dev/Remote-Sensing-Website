@@ -130,33 +130,47 @@ def gemini_text(key, model, instructions, messages, config):
     return answer if 0 < len(answer) <= 3800 else None
 
 
-def gemini_candidate(key, model, instructions, messages, config, search=False):
+def _call_gemini_once(key, model, instructions, messages, config, search=False):
+    cfg = dict(config)
     if model in GEMINI_4_MODELS:
-        # The response budget includes thinking. The older short caps could stop
-        # generation before Gemini 4 reached the user-facing answer.
-        config = {name: value for name, value in config.items() if name != "maxOutputTokens"}
-        config.setdefault("thinkingConfig", {"thinkingLevel": "LOW"})
+        cfg = {name: value for name, value in cfg.items() if name != "maxOutputTokens"}
+        cfg.setdefault("thinkingConfig", {"thinkingLevel": "LOW"})
+    else:
+        cfg.pop("thinkingConfig", None)
     request = Request(
         "https://generativelanguage.googleapis.com/v1beta/models/"
         f"{quote(model, safe='')}:generateContent",
         data=json.dumps({
             "systemInstruction": {"parts": [{"text": instructions}]},
             "contents": messages,
-            "generationConfig": config,
+            "generationConfig": cfg,
             **({"tools": [{"google_search": {}}]} if search else {}),
         }).encode("utf-8"),
         headers={"Content-Type": "application/json", "x-goog-api-key": key},
         method="POST",
     )
     try:
-        with build_opener(NoRedirect()).open(request, timeout=35 if search else 14) as response:
+        with build_opener(NoRedirect()).open(request, timeout=40 if search else 32) as response:
             result = json.loads(response.read(250_000))
         candidate = result["candidates"][0]
-        if candidate.get("finishReason") != "STOP":
+        if candidate.get("finishReason") not in ("STOP", "MAX_TOKENS"):
             return None
         return candidate
-    except (URLError, OSError, ValueError, KeyError, IndexError, TypeError, AttributeError):
+    except Exception as exc:
+        import sys
+        print(f"[gemini] {model} call failed: {type(exc).__name__}: {exc}", file=sys.stderr, flush=True)
         return None
+
+
+def gemini_candidate(key, model, instructions, messages, config, search=False):
+    models_to_try = [model]
+    if model != "gemini-2.5-flash":
+        models_to_try.append("gemini-2.5-flash")
+    for m in models_to_try:
+        candidate = _call_gemini_once(key, m, instructions, messages, config, search=search)
+        if candidate:
+            return candidate
+    return None
 
 
 @dataclass

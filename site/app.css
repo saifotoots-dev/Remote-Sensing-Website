@@ -1207,7 +1207,7 @@ body { display: flex; flex-direction: column; height: 100dvh; }
 /* ========== TOP-MIDDLE ANIMATED LOADING & STATUS BANNER ========== */
 .map-status-banner {
   position: absolute;
-  top: 14px;
+  top: 66px;
   left: 50%;
   transform: translateX(-50%);
   z-index: 445;

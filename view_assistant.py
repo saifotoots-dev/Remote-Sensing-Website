@@ -166,7 +166,8 @@ def answer_view(question, plan, view, key, model, generate, previous_turns=()):
     else:
         location = view.get("area-label") or plan.get("place",title)
         dates = f" Period A is {period_a}" + (f" and period B is {period_b}." if view.get("mode")!="single" and period_b else ".") if period_a else ""
-        answer = f"The selected event is {title}. The study area is {location}.{dates} {product}. {reading}"
+        event_note = (" " + brief_history(summary)) if summary else ""
+        answer = f"{title} ({location}).{dates}{event_note} Viewing {product}: {reading}"
         if re.search(r"\b(?:which|what|best|recommend|should|pick)\b.*\b(?:layer|imagery|dataset|sensor)\b", q):
             advice = next((note for pattern, note in HAZARD_LAYER_GUIDE if re.search(pattern, q + " " + words(title))), "")
             if advice:
