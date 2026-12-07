@@ -1273,11 +1273,9 @@ body { display: flex; flex-direction: column; height: 100dvh; }
 /* ========== 1-CLICK SIDEBAR IMAGERY LAYERS & RECOMMENDED BADGES ========== */
 .sidebar-layer-choices {
   display: grid;
-  gap: 5px;
-  max-height: 280px;
-  overflow-y: auto;
-  scrollbar-width: thin;
-  padding-right: 2px;
+  gap: 3px;
+  max-height: none;
+  overflow: visible;
   margin-bottom: 8px;
 }
 .sidebar-layer-choices .layer-category:not(:first-child) {
@@ -1297,9 +1295,9 @@ body { display: flex; flex-direction: column; height: 100dvh; }
   align-items: center;
   text-align: left;
   gap: 8px;
-  min-height: 36px;
+  min-height: 30px;
   width: 100%;
-  padding: 5px 6px;
+  padding: 3.5px 6px;
   border: 1px solid transparent;
   color: var(--ink);
   background: #1b1f27;
