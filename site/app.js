@@ -275,6 +275,7 @@ const I18N = {
   bar_swipe:'Swipe comparison',
   bar_split:'Linked maps · pan either view',
   bar_single:'Single view · Period A',
+  bar_single_b:'Single view · Period B',
   timeline_label:'Progression',
   obs_note:'Dated observations · not a live feed',
   about_nat_title:'National imagery',
@@ -363,6 +364,7 @@ const I18N = {
   bar_swipe:'Comparaison par rideau',
   bar_split:'Cartes liées · déplacez une vue',
   bar_single:'Vue unique · Période A',
+  bar_single_b:'Vue unique · Période B',
   timeline_label:'Chronologie',
   obs_note:'Observations datées · pas de flux en direct',
   about_nat_title:'Imagerie nationale',
@@ -383,6 +385,7 @@ const I18N = {
 const CANADA_BOUNDS = [[41.67,-141.01],[83.12,-52.64]];
 const state = {
  mode:'swipe',
+ singlePeriod:'a',
  active:null,
  activeDisaster:null,
  activeEventId:null,
@@ -502,9 +505,9 @@ function showCanada(animate=false){
 function updateMode(mode){
  const previous=state.mode;
  const center=maps.a.getCenter(),zoom=maps.a.getZoom();state.mode=mode;
- $('map-workspace').classList.toggle('split-mode',mode==='split');$('map-workspace').classList.toggle('single-mode',mode==='single');
+ $('map-workspace').classList.toggle('split-mode',mode==='split');$('map-workspace').classList.toggle('single-mode',mode==='single');$('map-workspace').classList.toggle('single-b',mode==='single'&&state.singlePeriod==='b');
  document.querySelectorAll('[data-mode]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.mode===mode)));
- $('bar-title').textContent=mode==='swipe'?t('bar_swipe'):mode==='split'?t('bar_split'):t('bar_single');
+ $('bar-title').textContent=mode==='swipe'?t('bar_swipe'):mode==='split'?t('bar_split'):(state.singlePeriod==='b'?t('bar_single_b'):t('bar_single'));
  $('swipe-control').hidden=mode!=='swipe';
  syncing=true;Object.values(maps).forEach(m=>{m.invalidateSize({pan:false});m.setView(center,zoom,{animate:false});});syncing=false;
  for(const p of ['a','b'])if(p==='a'||mode!=='single')state.highres[p]?.layer.redraw?.();
@@ -1129,10 +1132,10 @@ async function applyEventComparison(key,a,b,useAuto){
   controller.abort();
   for(const {period,layer} of staged)maps[period].removeLayer(layer);
   if(sequence!==state.applySequence)return;
-  const reason=error.name==='TimeoutError'?'The image service took too long.':
-   /busy/.test(error.message)?'The image service is busy.':
-   /No (?:usable|overlapping)/.test(error.message)?`No usable images found for ${choiceLabel(key)} on these dates.`:
-   `${choiceLabel(key)} couldn’t load.`;
+  const reason=error.name==='TimeoutError'?'The image service timed out. Try a smaller area or retry.':
+   /busy/.test(error.message)?'The image service is busy. Please retry in a few seconds.':
+   /No (?:usable|overlapping)/i.test(error.message)?`No satellite pass found for ${choiceLabel(key)} near these dates. Try widening the date range.`:
+   (error.message && error.message.length < 140 ? error.message : `${choiceLabel(key)} couldn’t load.`);
   imageryFailed(reason);
  }finally{
   if(sequence===state.applySequence){
@@ -1523,7 +1526,7 @@ function setLanguage(lang){
  }else if(!state.roi){
   $('area-label').textContent=t('all_canada');
  }
- $('bar-title').textContent=state.mode==='swipe'?t('bar_swipe'):state.mode==='split'?t('bar_split'):t('bar_single');
+ $('bar-title').textContent=state.mode==='swipe'?t('bar_swipe'):state.mode==='split'?t('bar_split'):(state.singlePeriod==='b'?t('bar_single_b'):t('bar_single'));
  updateActiveLabels();
  updateTimelineDisplay();
  if(state.activeDisaster&&!$('event-picker')?.hidden)renderEventPicker(state.activeDisaster);
@@ -1857,6 +1860,11 @@ async function init(){
  $('zoom-in').addEventListener('click',()=>maps.a.zoomIn());
  $('zoom-out').addEventListener('click',()=>maps.a.zoomOut());
  $('swap').addEventListener('click',()=>{
+  if(state.mode==='single'){
+   state.singlePeriod=state.singlePeriod==='a'?'b':'a';
+   updateMode('single');
+   return;
+  }
   const a=$('date-a').value;$('date-a').value=$('date-b').value;$('date-b').value=a;
   applyManualDates();
  });

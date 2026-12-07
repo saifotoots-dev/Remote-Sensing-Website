@@ -745,4 +745,4 @@ def chat_page(session_id, nonce, turns, gemini_enabled, colab, error="", open_co
     <p id="chat-hint">{hint}</p>
   </form>
 </div>"""
-    return document("Explorer assistant", content, CHAT_STYLE, CHAT_VIEW_SCRIPT)
+    return document("Explorer assistant", content + "<script>(function(){function scrollBottom(){var log=document.querySelector('.chat-log');if(log)log.scrollTop=log.scrollHeight;}if(document.readyState==='loading'){document.addEventListener('DOMContentLoaded',scrollBottom);}else{scrollBottom();}window.addEventListener('load',function(){scrollBottom();setTimeout(scrollBottom,120);});})();</script>", CHAT_STYLE, CHAT_VIEW_SCRIPT)

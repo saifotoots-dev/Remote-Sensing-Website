@@ -499,7 +499,9 @@ footer span { margin: 0 2px; }
 .split-mode #map-b { left: 50%; clip-path: none !important; }
 .split-mode #swipe-line { left: 50% !important; }
 .split-mode #swipe-line .swipe-handle { display: none; }
-.single-mode #map-b, .single-mode #swipe-line, .single-mode .tag-b { display: none; }
+.single-mode:not(.single-b) #map-b, .single-mode #swipe-line, .single-mode:not(.single-b) .tag-b { display: none; }
+.single-mode.single-b #map-a, .single-mode.single-b .tag-a { display: none; }
+.single-mode.single-b #map-b { clip-path: none !important; left: 0 !important; }
 .single-mode #swipe-control, .split-mode #swipe-control { display: none; }
 .single-mode .comparison-bar, .split-mode .comparison-bar { justify-content: space-between; }
 

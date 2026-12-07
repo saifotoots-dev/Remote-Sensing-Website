@@ -163,6 +163,7 @@ def gemini_candidate(key, model, instructions, messages, config, search=False):
 class Conversation:
     turns: list = field(default_factory=list)
     nonce: str = field(default_factory=lambda: token_urlsafe(18))
+    recent_nonces: list = field(default_factory=list)
     catalog_token: str = field(default_factory=lambda: token_urlsafe(18))
     view: str = "canada"
     active_comparison: tuple = field(default_factory=lambda: ("", None))
@@ -340,7 +341,7 @@ class ExplorerHandler(BaseHTTPRequestHandler):
             return
         with session.lock:
             comparison_id = session.active_comparison[0]
-            if (values.get("nonce", [""])[0] != session.nonce or
+            if (values.get("nonce", [""])[0] not in {session.nonce, *session.recent_nonces} or
                     values.get("comparison", [""])[0] != comparison_id):
                 self.send_json({"error": "This map capture expired."}, HTTPStatus.FORBIDDEN)
                 return
@@ -367,7 +368,9 @@ class ExplorerHandler(BaseHTTPRequestHandler):
                 return
             selected = CATALOG.get(values.get("event", [""])[0])
             catalog_submit = selected and values.get("catalog_token", [""])[0] == session.catalog_token
-            if not catalog_submit and values.get("nonce", [""])[0] != session.nonce:
+            submitted_nonce = values.get("nonce", [""])[0]
+            valid_nonces = {session.nonce, *session.recent_nonces}
+            if not catalog_submit and submitted_nonce not in valid_nonces:
                 self.render_chat(session_id, session, "This form expired. You can send your question again.")
                 return
 
@@ -389,6 +392,7 @@ class ExplorerHandler(BaseHTTPRequestHandler):
                     if "cloud_note" not in plan:
                         choose_dates(plan, plan.get("locked_dates", []))
                     location["comparison"] = comparison_id
+            session.recent_nonces = (session.recent_nonces + [session.nonce])[-6:]
             session.nonce = token_urlsafe(18)
             self.redirect("chat?" + urlencode(location) + "#latest")
 

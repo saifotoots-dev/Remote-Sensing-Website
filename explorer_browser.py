@@ -131,7 +131,8 @@ def map_canvas(frame, page, case_map, params):
     if not rect.width or not rect.height:
         return None
     mode = params.get("mode")
-    sides = ("a",) if mode == "single" else ("a", "b")
+    single_b = bool(page.getElementById("map-workspace") and page.getElementById("map-workspace").classList.contains("single-b"))
+    sides = (("b",) if single_b else ("a",)) if mode == "single" else ("a", "b")
     scale = min(800 / rect.width, 500 / rect.height, 1)
     canvas = page.createElement("canvas")
     canvas.setAttribute("width", str(max(1, round(rect.width * scale))))
@@ -160,10 +161,10 @@ def map_canvas(frame, page, case_map, params):
         ctx.fillRect(0, 0, canvas.width, canvas.height)
         if case_map:
             selector = ".leaflet-overlay-pane img.leaflet-image-layer"
-        elif params.get("layer-" + side) in ("sentinel", "nbr", "dnbr", "ndwi", "sar"):
-            selector = ".leaflet-overlay-pane canvas.leaflet-tile-loaded"
+        elif params.get("layer-" + side) in ("sentinel", "nbr", "dnbr", "ndwi", "sar", "sar-vh-difference", "sar-vv-repeat"):
+            selector = ".leaflet-overlay-pane img.leaflet-image-layer, .leaflet-overlay-pane canvas.leaflet-tile-loaded, .leaflet-satellite-pane img.leaflet-tile-loaded"
         else:
-            selector = ".leaflet-satellite-pane img.leaflet-tile-loaded"
+            selector = ".leaflet-satellite-pane img.leaflet-tile-loaded, .leaflet-overlay-pane img.leaflet-image-layer"
         # Leaflet panes use z-index and can appear in a different order in the DOM.
         tiles = list(area.querySelectorAll(".leaflet-reference-pane canvas"))
         tiles += list(area.querySelectorAll(selector))
@@ -184,8 +185,9 @@ def map_canvas(frame, page, case_map, params):
         ctx.restore()
     if drawn:
         params.set("observed", ",".join(drawn))
-        return canvas
-    return None
+    else:
+        params.set("observed", "reference")
+    return canvas
 
 
 def encode_map(canvas, limit, compact=False):
@@ -250,7 +252,7 @@ def read_view(event):
         case_map = page.querySelector(".folium-map")
         params = map_metadata(frame, page, case_map)
         field.value = params.toString()
-        if field.getAttribute("data-vision") != "yes" or not visual_question.test(document["question"].value):
+        if field.getAttribute("data-vision") != "yes":
             return
         canvas = map_canvas(frame, page, case_map, params)
         if not canvas:
